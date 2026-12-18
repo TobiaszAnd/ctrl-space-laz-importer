@@ -22,7 +22,7 @@ from .branding import (
     SOCIAL_LINKS, SUPPORT_URL, UPDATE_FEED_URL,
 )
 from .diagnostics import ImportFailure, SessionDiagnostics
-from .support_prompt import record_successful_import
+from .support_prompt import is_support_milestone, record_successful_import
 from .translations import TRANSLATIONS, polish_locale
 from .update_check import latest_version, version_key
 from bpy.types import Operator, Panel, OperatorFileListElement
@@ -62,6 +62,7 @@ CLASSES = {
 
 _logger = logging.getLogger(__name__)
 _last_import_failure = None
+_support_prompt_count = None
 _diagnostics = SessionDiagnostics(LOG_DIR / f'laz_report_{SESSION_ID}.txt')
 
 def class_label(cid):
@@ -512,8 +513,8 @@ def frame_imported_bounds(context, imported_bounds):
 
 class LAZ_OT_import(Operator, ImportHelper):
     bl_idname = 'import_scene.laz_auto'
-    bl_label = 'Point Cloud (.las/.laz)'
-    bl_description = 'Import LAS or LAZ point clouds into the Blender scene'
+    bl_label = 'Geoportal Point Cloud'
+    bl_description = 'Import Geoportal point clouds in LAS or LAZ format'
     bl_options = {'REGISTER'}  # UNDO przy milionach punktow zwieksza zuzycie RAM
     filename_ext = '.laz'
     files: CollectionProperty(type=OperatorFileListElement, options={'HIDDEN', 'SKIP_SAVE'})
@@ -526,7 +527,7 @@ class LAZ_OT_import(Operator, ImportHelper):
     temp_folder: StringProperty(name='Cache folder (empty = system default)', default='', subtype='DIR_PATH')
 
     def execute(self, context):
-        global _last_import_failure
+        global _last_import_failure, _support_prompt_count
         _last_import_failure = None
         # ImportHelper: zaznaczenie wielu plikow jest w self.files.
         paths = ([Path(self.directory) / item.name for item in self.files]
@@ -570,8 +571,11 @@ class LAZ_OT_import(Operator, ImportHelper):
             self.report({'INFO'}, bpy.app.translations.pgettext_rpt('Imported %d file(s) and framed the result in the 3D view') % success)
         if success and SUPPORT_URL and not bpy.app.background and context.window:
             try:
-                if record_successful_import(USER_DIR / 'support.sqlite3'):
-                    bpy.app.timers.register(show_support_prompt, first_interval=0.2)
+                import_count = record_successful_import(USER_DIR / 'support.sqlite3')
+                if is_support_milestone(import_count):
+                    _support_prompt_count = import_count
+                    if not bpy.app.timers.is_registered(show_support_prompt):
+                        bpy.app.timers.register(show_support_prompt, first_interval=0.2)
             except (OSError, sqlite3.Error) as exc:
                 log('Could not save the support prompt counter: %s', exc)
         return {'FINISHED'} if success else {'CANCELLED'}
@@ -850,17 +854,35 @@ class LAZ_OT_repair_panel(Operator):
 _brand_icons = None
 
 
+class LAZ_OT_dismiss_support(Operator):
+    bl_idname = 'laz.dismiss_support'
+    bl_label = 'Not now'
+    bl_options = {'INTERNAL'}
+
+    def execute(self, context):
+        return {'FINISHED'}
+
+
 def show_support_prompt():
+    global _support_prompt_count
+    if _support_prompt_count is None:
+        return None
     if bpy.context.window is None:
         return 0.2
 
-    def draw_popup(self, context):
-        self.layout.label(text='Five imports completed.')
-        self.layout.label(text='If the importer saved you time, you can support its development.')
-        self.layout.operator('wm.url_open', text='Buy us a coffee', icon='HEART').url = SUPPORT_URL
+    import_count = _support_prompt_count
+    _support_prompt_count = None
+    translate = bpy.app.translations.pgettext_iface
 
-    title = bpy.app.translations.pgettext_iface('Support the importer')
-    bpy.context.window_manager.popup_menu(draw_popup, title=title, icon='HEART')
+    def draw_popup(self, context):
+        self.layout.label(text=translate('Total successful imports: %d') % import_count)
+        self.layout.label(text='If the importer saved you time, you can support its development.')
+        actions = self.layout.row(align=True)
+        actions.operator('wm.url_open', text='BuyCoffee.to', icon='HEART').url = SUPPORT_URL
+        actions.operator(LAZ_OT_dismiss_support.bl_idname, text='Not now')
+
+    bpy.context.window_manager.popup_menu(
+        draw_popup, title=translate('Support the importer'), icon='HEART')
     return None
 
 
@@ -1012,7 +1034,8 @@ class LAZ_PT_about(Panel):
 
 _CLASSES = (
     LAZ_OT_import, LAZ_OT_log, LAZ_OT_apply_controls, LAZ_OT_repair_panel,
-    LAZ_OT_report_issue, LAZ_OT_check_updates, LAZ_PT_main_v22, LAZ_PT_about,
+    LAZ_OT_report_issue, LAZ_OT_check_updates, LAZ_OT_dismiss_support,
+    LAZ_PT_main_v22, LAZ_PT_about,
 )
 
 def menu_func(self, context):
@@ -1068,7 +1091,8 @@ def register():
     log('REGISTER plugin version=%s Blender=%s session=%s panel=%s props=%s', RELEASE, bpy.app.version_string, SESSION_ID, LAZ_PT_main_v22.bl_idname, [x for x in ('laz_display_percent','laz_render_percent','laz_point_diameter','laz_brightness','laz_contrast','laz_saturation') if hasattr(bpy.types.Scene,x)])
 
 def unregister():
-    global _brand_icons
+    global _brand_icons, _support_prompt_count
+    _support_prompt_count = None
     bpy.app.translations.unregister(__package__)
     if _brand_icons is not None:
         bpy.utils.previews.remove(_brand_icons)

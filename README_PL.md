@@ -4,16 +4,16 @@
 
 [English documentation](README.md)
 
-**Wersja beta · 1.0.0-beta.9**<br>
+**Wersja beta · 1.0.0-beta.10**<br>
 **Autorzy**<br>
 Tobiasz Chwalibóg<br>
 Marcin Ciulkin
 
-Dodatek do Blendera do pracy z lokalnymi chmurami punktów LAS i LAZ, m.in. z Geoportalu. Powstał do pracy nad własnymi projektami. Możesz go używać bezpłatnie, również w projektach komercyjnych.
+Dodatek do Blendera stworzony do importu chmur punktów LAS i LAZ z Geoportalu. Zgodność z plikami LAS/LAZ z innych źródeł może się różnić. Powstał do pracy nad własnymi projektami. Możesz go używać bezpłatnie, również w projektach komercyjnych.
 
 ## Instalacja
 
-1. Pobierz z sekcji **Releases** plik `ctrl_space_laz_importer-1.0.0-beta.9.zip`.
+1. Pobierz z sekcji **Releases** plik `ctrl_space_laz_importer-1.0.0-beta.10.zip`.
 2. Jeśli masz wcześniejszą wersję importera LAZ, wyłącz ją w preferencjach, aby uniknąć konfliktu operatorów.
 3. W Blenderze otwórz **Edit → Preferences → Add-ons**, rozwiń menu w prawym górnym rogu i wybierz **Install from Disk**.
 4. Wskaż pobrany ZIP bez rozpakowywania. Po instalacji sprawdź, czy rozszerzenie jest włączone.
@@ -27,7 +27,7 @@ Dodatek używa polskiego, gdy język interfejsu Blendera to polski. W pozostały
 ## Import chmury
 
 1. Przygotuj lokalne pliki `.laz` lub `.las`.
-2. Wybierz **File → Import → Chmura punktów (.las/.laz)** lub otwórz zakładkę **N → LAZ** w widoku 3D i kliknij **Importuj LAS / LAZ**.
+2. Wybierz **File → Import → Chmura Punktów Geoportal** lub otwórz zakładkę **N → LAZ** w widoku 3D i kliknij **Importuj LAS / LAZ**.
 3. Wskaż jeden plik albo kilka arkuszy. Każdy arkusz otrzyma kolekcję z podziałem na klasy punktów. Kolor RGB, jeśli jest w pliku, trafia do atrybutu `Col`.
 4. W zakładce **LAZ** możesz zmienić widoczność klas, rozmiar i kolor punktów oraz niezależnie ustawić gęstość punktów w widoku 3D i renderze.
 
@@ -55,7 +55,7 @@ W zgłoszeniu podaj wersję Blendera, liczbę i rozmiar plików oraz kroki odtwo
 
 ## Wesprzyj rozwój
 
-Po pięciu operacjach importu, w których wczytał się co najmniej jeden plik, Blender raz wyświetli propozycję wsparcia. Licznik jest zapisywany lokalnie między sesjami.
+Propozycja wsparcia pojawia się po piątym udanym imporcie, a następnie przy 50, 100, 150 i każdej kolejnej wielokrotności 50. Okno pokazuje łączną liczbę udanych importów i ma przyciski **BuyCoffee.to** oraz **Nie teraz**. Operacja, w której wczyta się co najmniej jeden plik, liczy się jako jeden import. Licznik jest zapisywany lokalnie między sesjami.
 
 Jeśli importer oszczędził Ci czas przy projekcie lub wizualizacji, możesz postawić nam wirtualną kawę. Wpłaty pomagają znaleźć czas na testy z większymi chmurami, poprawki i kolejne wydania.
 
@@ -71,4 +71,4 @@ Kod dodatku jest udostępniony na licencji [GNU GPL v3 lub nowszej](LICENSE.txt)
 
 ## Publikacja aktualizacji
 
-Zbuduj ZIP i opublikuj wydanie GitHub z odpowiadającym mu tagiem, np. `v1.0.0-beta.9`. Przed opublikowaniem dołącz `ctrl_space_laz_importer-1.0.0-beta.9.zip`. Workflow **Publish Blender update feed** publikuje na GitHub Pages najwyższą dostępną wersję, w tym bety.
+Zbuduj ZIP i opublikuj wydanie GitHub z odpowiadającym mu tagiem, np. `v1.0.0-beta.10`. Przed opublikowaniem dołącz `ctrl_space_laz_importer-1.0.0-beta.10.zip`. Workflow **Publish Blender update feed** publikuje na GitHub Pages najwyższą dostępną wersję, w tym bety.

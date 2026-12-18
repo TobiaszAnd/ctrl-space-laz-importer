@@ -4,16 +4,16 @@
 
 [Polska instrukcja](README_PL.md)
 
-**Beta · 1.0.0-beta.9**<br>
+**Beta · 1.0.0-beta.10**<br>
 **Authors**<br>
 Tobiasz Chwalibóg<br>
 Marcin Ciulkin
 
-A Blender extension for importing local LAS and LAZ point clouds, including Polish Geoportal data. We built it for our own projects and share it free of charge, including for commercial work.
+A Blender extension built for LAS and LAZ point clouds from the Polish Geoportal. Compatibility with LAS/LAZ files from other sources may vary. We built it for our own projects and share it free of charge, including for commercial work.
 
 ## Installation
 
-1. Download `ctrl_space_laz_importer-1.0.0-beta.9.zip` from **Releases**.
+1. Download `ctrl_space_laz_importer-1.0.0-beta.10.zip` from **Releases**.
 2. If you have an earlier standalone LAZ importer enabled, disable it in Preferences to avoid conflicting import operators.
 3. In Blender, go to **Edit → Preferences → Add-ons**, open the menu in the upper-right corner, and choose **Install from Disk**.
 4. Select the ZIP without extracting it and make sure the extension is enabled.
@@ -27,7 +27,7 @@ The extension uses Polish when Blender's interface language is Polish and Englis
 ## Import a point cloud
 
 1. Get your local `.laz` or `.las` files.
-2. Choose **File → Import → Point Cloud (.las/.laz)** or press **N** in the 3D View, open the **LAZ** tab, and click **Import LAS / LAZ**.
+2. Choose **File → Import → Geoportal Point Cloud** or press **N** in the 3D View, open the **LAZ** tab, and click **Import LAS / LAZ**.
 3. Select one or more files. Each file gets a collection organized by point classification. When the source includes RGB, the extension stores it in the `Col` attribute.
 4. Use the **LAZ** tab to control class visibility, point size and color, and separate point densities for the viewport and final render.
 
@@ -55,7 +55,7 @@ Include your Blender version, the number and size of the input files, and the st
 
 ## Support the project
 
-After five import operations that bring at least one file into the scene, Blender shows a one-time invitation to support the project. The counter is stored locally across sessions.
+The support invitation appears after the fifth successful import and at each multiple of 50 (50, 100, 150, and so on). It displays your total successful imports and offers **BuyCoffee.to** and **Not now**. An operation that imports at least one file counts once. The total is stored locally across Blender sessions.
 
 If the importer saved you time on a project or visualization, you can buy us a virtual coffee. Your support helps us test larger point clouds, fix bugs, and publish updates.
 
@@ -71,4 +71,4 @@ The extension code is licensed under the [GNU GPL v3 or later](LICENSE.txt). The
 
 ## Publishing an update
 
-Build the ZIP and publish it as a GitHub Release with a matching tag, for example `v1.0.0-beta.9`. Attach `ctrl_space_laz_importer-1.0.0-beta.9.zip` before publishing. The **Publish Blender update feed** workflow publishes the highest available version to GitHub Pages, including betas.
+Build the ZIP and publish it as a GitHub Release with a matching tag, for example `v1.0.0-beta.10`. Attach `ctrl_space_laz_importer-1.0.0-beta.10.zip` before publishing. The **Publish Blender update feed** workflow publishes the highest available version to GitHub Pages, including betas.
