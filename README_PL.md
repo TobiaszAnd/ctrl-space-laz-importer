@@ -4,7 +4,7 @@
 
 [English documentation](README.md)
 
-**Wersja beta · 1.0.0-beta.8**<br>
+**Wersja beta · 1.0.0-beta.9**<br>
 **Autorzy**<br>
 Tobiasz Chwalibóg<br>
 Marcin Ciulkin
@@ -13,7 +13,7 @@ Dodatek do Blendera do pracy z lokalnymi chmurami punktów LAS i LAZ, m.in. z Ge
 
 ## Instalacja
 
-1. Pobierz z sekcji **Releases** plik `ctrl_space_laz_importer-1.0.0-beta.8.zip`.
+1. Pobierz z sekcji **Releases** plik `ctrl_space_laz_importer-1.0.0-beta.9.zip`.
 2. Jeśli masz wcześniejszą wersję importera LAZ, wyłącz ją w preferencjach, aby uniknąć konfliktu operatorów.
 3. W Blenderze otwórz **Edit → Preferences → Add-ons**, rozwiń menu w prawym górnym rogu i wybierz **Install from Disk**.
 4. Wskaż pobrany ZIP bez rozpakowywania. Po instalacji sprawdź, czy rozszerzenie jest włączone.
@@ -43,7 +43,7 @@ Przy dużych zbiorach zacznij od jednego arkusza. Zmniejsz **Widok 3D [%]** i u�
 
 ## Aktualizacje w Blenderze
 
-Wybierz **O dodatku i wsparcie → Pomoc techniczna → Sprawdź aktualizacje**, aby porównać zainstalowaną wersję z najnowszym wydaniem. Przycisk działa też w instalacji z ZIP-a i korzysta z ustawienia dostępu do internetu w Blenderze.
+Wybierz **O dodatku i wsparcie → Pomoc techniczna → Sprawdź aktualizacje**, aby porównać zainstalowaną wersję z najnowszym wydaniem. Przycisk działa też w instalacji z ZIP-a i korzysta z ustawienia dostępu do internetu w Blenderze. Jeśli dostęp jest wyłączony, wybierz **Zezwól i sprawdź aktualizacje** albo włącz **Preferencje → System → Sieć → Zezwól na dostęp do internetu (Allow Online Access)**. Jeśli Blender uruchomiono z parametrem `--offline-mode`, uruchom go ponownie bez tego parametru, aby sprawdzić aktualizacje w programie.
 
 Aby otrzymywać powiadomienia o nowych wersjach, dodaj [repozytorium rozszerzenia](https://tobiaszand.github.io/ctrl-space-laz-importer/) i zainstaluj z niego dodatek. Jeżeli masz już wersję z lokalnego ZIP-a, wyłącz ją przed włączeniem kopii z repozytorium. Zostaw włączoną jedną kopię.
 
@@ -71,4 +71,4 @@ Kod dodatku jest udostępniony na licencji [GNU GPL v3 lub nowszej](LICENSE.txt)
 
 ## Publikacja aktualizacji
 
-Zbuduj ZIP i opublikuj wydanie GitHub z odpowiadającym mu tagiem, np. `v1.0.0-beta.8`. Przed opublikowaniem dołącz `ctrl_space_laz_importer-1.0.0-beta.8.zip`. Workflow **Publish Blender update feed** publikuje na GitHub Pages najwyższą dostępną wersję, w tym bety.
+Zbuduj ZIP i opublikuj wydanie GitHub z odpowiadającym mu tagiem, np. `v1.0.0-beta.9`. Przed opublikowaniem dołącz `ctrl_space_laz_importer-1.0.0-beta.9.zip`. Workflow **Publish Blender update feed** publikuje na GitHub Pages najwyższą dostępną wersję, w tym bety.

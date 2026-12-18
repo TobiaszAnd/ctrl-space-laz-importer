@@ -869,10 +869,47 @@ class LAZ_OT_check_updates(Operator):
     bl_label = 'Check for updates'
     bl_description = 'Compare the installed version with the latest release on GitHub Pages'
 
+    allow_online: BoolProperty(default=False, options={'HIDDEN', 'SKIP_SAVE'})
+
+    def invoke(self, context, _event):
+        if bpy.app.online_access or context.window is None:
+            return self.execute(context)
+
+        translate = bpy.app.translations.pgettext_iface
+        if bpy.app.online_access_override:
+            def draw_offline(menu, _context):
+                menu.layout.label(text='Blender was started with --offline-mode.')
+                menu.layout.label(text='Restart Blender without --offline-mode to check in the app.')
+                menu.layout.operator('wm.url_open', text='Open GitHub releases', icon='URL').url = RELEASES_URL
+
+            context.window_manager.popup_menu(
+                draw_offline, title=translate('Blender is in offline mode'), icon='INFO')
+            return {'FINISHED'}
+
+        self.allow_online = True
+        return context.window_manager.invoke_props_dialog(
+            self, width=450, title=translate('Allow online access'),
+            confirm_text=translate('Allow and check for updates'),
+        )
+
+    def draw(self, context):
+        self.layout.label(text='Blender has online access disabled.')
+        self.layout.label(text='Allow internet access in Blender and check GitHub for updates?')
+        self.layout.separator()
+        self.layout.label(text='You can change this Blender-wide setting in:')
+        self.layout.label(text='Preferences > System > Network > Allow Online Access')
+        self.layout.operator('wm.url_open', text='Open GitHub releases', icon='URL').url = RELEASES_URL
+
     def execute(self, context):
         if not bpy.app.online_access:
-            self.report({'WARNING'}, 'Enable Allow Online Access in Blender to check for updates')
-            return {'CANCELLED'}
+            if bpy.app.online_access_override:
+                self.report({'WARNING'}, 'Restart Blender without --offline-mode to check in the app.')
+                return {'CANCELLED'}
+            if self.allow_online:
+                context.preferences.system.use_online_access = True
+            if not bpy.app.online_access:
+                self.report({'WARNING'}, 'Preferences > System > Network > Allow Online Access')
+                return {'CANCELLED'}
 
         try:
             available = latest_version(UPDATE_FEED_URL, 'ctrl_space_laz_importer')
