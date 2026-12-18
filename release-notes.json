@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0-beta.12",
-  "en": "The importer checks for updates at startup and can install a new version directly from the update dialog.",
-  "pl": "Dodatek sprawdza aktualizacje przy uruchomieniu i pozwala zainstalować nową wersję bezpośrednio z okna powiadomienia."
+  "version": "1.1.0-beta.1",
+  "en": "The first public beta brings Geoportal point cloud import, per-class visibility and independent viewport and render controls to Blender.",
+  "pl": "Pierwsza publiczna beta umożliwia import chmur Geoportal, włączanie klas punktów oraz niezależne ustawianie widoku 3D i renderu."
 }
