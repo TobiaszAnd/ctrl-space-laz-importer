@@ -4,7 +4,7 @@
 
 [Polska instrukcja](README_PL.md)
 
-**Beta · 1.0.0-beta.7**<br>
+**Beta · 1.0.0-beta.8**<br>
 **Authors**<br>
 Tobiasz Chwalibóg<br>
 Marcin Ciulkin
@@ -13,7 +13,7 @@ A Blender extension for importing local LAS and LAZ point clouds, including Poli
 
 ## Installation
 
-1. Download `ctrl_space_laz_importer-1.0.0-beta.7.zip` from **Releases**.
+1. Download `ctrl_space_laz_importer-1.0.0-beta.8.zip` from **Releases**.
 2. If you have an earlier standalone LAZ importer enabled, disable it in Preferences to avoid conflicting import operators.
 3. In Blender, go to **Edit → Preferences → Add-ons**, open the menu in the upper-right corner, and choose **Install from Disk**.
 4. Select the ZIP without extracting it and make sure the extension is enabled.
@@ -43,6 +43,8 @@ For large datasets, start with one tile. If the viewport becomes slow, reduce **
 
 ## Updates through Blender
 
+Use **About and support → Technical help → Check for updates** to compare your installed version against the latest published release. The button also works with a ZIP installation and respects Blender’s online access setting.
+
 For update notifications, follow the [extension repository setup](https://tobiaszand.github.io/ctrl-space-laz-importer/) and install the extension from that repository. If you already installed the standalone ZIP, disable it before enabling the repository copy. Keep only one copy enabled.
 
 ## Bug reports
@@ -52,6 +54,8 @@ Click **Report a bug** in **About and support**, or use the button under **Impor
 Include your Blender version, the number and size of the input files, and the steps to reproduce the issue. The document icon next to **Import LAS / LAZ** opens the logs folder in Blender's extension user data. Check for local file paths before sharing a log.
 
 ## Support the project
+
+After five import operations that bring at least one file into the scene, Blender shows a one-time invitation to support the project. The counter is stored locally across sessions.
 
 If the importer saved you time on a project or visualization, you can buy us a virtual coffee. Your support helps us test larger point clouds, fix bugs, and publish updates.
 
@@ -67,4 +71,4 @@ The extension code is licensed under the [GNU GPL v3 or later](LICENSE.txt). The
 
 ## Publishing an update
 
-Build the ZIP and publish it as a GitHub Release with a matching tag, for example `v1.0.0-beta.7`. Attach `ctrl_space_laz_importer-1.0.0-beta.7.zip` before publishing. The **Publish Blender update feed** workflow publishes the highest available version to GitHub Pages, including betas.
+Build the ZIP and publish it as a GitHub Release with a matching tag, for example `v1.0.0-beta.8`. Attach `ctrl_space_laz_importer-1.0.0-beta.8.zip` before publishing. The **Publish Blender update feed** workflow publishes the highest available version to GitHub Pages, including betas.

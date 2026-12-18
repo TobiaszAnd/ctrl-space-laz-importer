@@ -11,20 +11,27 @@ import traceback
 import tempfile
 import shutil
 import logging
+import sqlite3
 from datetime import datetime
 from uuid import uuid4
 from pathlib import Path
 from bpy.app.handlers import persistent
 import bpy.utils.previews
-from .branding import ABOUT_NAME, AUTHORS, DISPLAY_NAME, ISSUES_URL, RELEASE, SOCIAL_LINKS, SUPPORT_URL
+from .branding import (
+    ABOUT_NAME, AUTHORS, DISPLAY_NAME, ISSUES_URL, RELEASE, RELEASES_URL,
+    SOCIAL_LINKS, SUPPORT_URL, UPDATE_FEED_URL,
+)
 from .diagnostics import ImportFailure, SessionDiagnostics
+from .support_prompt import record_successful_import
 from .translations import TRANSLATIONS, polish_locale
+from .update_check import latest_version, version_key
 from bpy.types import Operator, Panel, OperatorFileListElement
 from bpy.props import IntProperty, FloatProperty, BoolProperty, StringProperty, CollectionProperty, EnumProperty
 from bpy_extras.io_utils import ImportHelper
 
 ROOT = Path(__file__).resolve().parent
-LOG_DIR = Path(bpy.utils.extension_path_user(__package__, path='logs'))
+USER_DIR = Path(bpy.utils.extension_path_user(__package__))
+LOG_DIR = USER_DIR / 'logs'
 SESSION_ID = datetime.now().strftime('%Y%m%d_%H%M%S_%f') + '_' + uuid4().hex[:6]
 LOG_FILE = LOG_DIR / ('laz_importer_' + SESSION_ID + '.log')
 ORIGIN_KEYS = ('laz_global_origin_x', 'laz_global_origin_y', 'laz_global_origin_z')
@@ -561,6 +568,12 @@ class LAZ_OT_import(Operator, ImportHelper):
                 success, len(paths), ', '.join(errors[:3]), LOG_FILE.name))
         else:
             self.report({'INFO'}, bpy.app.translations.pgettext_rpt('Imported %d file(s) and framed the result in the 3D view') % success)
+        if success and SUPPORT_URL and not bpy.app.background and context.window:
+            try:
+                if record_successful_import(USER_DIR / 'support.sqlite3'):
+                    bpy.app.timers.register(show_support_prompt, first_interval=0.2)
+            except (OSError, sqlite3.Error) as exc:
+                log('Could not save the support prompt counter: %s', exc)
         return {'FINISHED'} if success else {'CANCELLED'}
 
     def _import_one(self, context, path):
@@ -837,6 +850,54 @@ class LAZ_OT_repair_panel(Operator):
 _brand_icons = None
 
 
+def show_support_prompt():
+    if bpy.context.window is None:
+        return 0.2
+
+    def draw_popup(self, context):
+        self.layout.label(text='Five imports completed.')
+        self.layout.label(text='If the importer saved you time, you can support its development.')
+        self.layout.operator('wm.url_open', text='Buy us a coffee', icon='HEART').url = SUPPORT_URL
+
+    title = bpy.app.translations.pgettext_iface('Support the importer')
+    bpy.context.window_manager.popup_menu(draw_popup, title=title, icon='HEART')
+    return None
+
+
+class LAZ_OT_check_updates(Operator):
+    bl_idname = 'laz.check_updates'
+    bl_label = 'Check for updates'
+    bl_description = 'Compare the installed version with the latest release on GitHub Pages'
+
+    def execute(self, context):
+        if not bpy.app.online_access:
+            self.report({'WARNING'}, 'Enable Allow Online Access in Blender to check for updates')
+            return {'CANCELLED'}
+
+        try:
+            available = latest_version(UPDATE_FEED_URL, 'ctrl_space_laz_importer')
+            has_update = version_key(available) > version_key(RELEASE)
+        except (OSError, ValueError) as exc:
+            log('Update check failed: %s', exc)
+            self.report({'WARNING'}, 'Could not check the latest version. Try again later')
+            return {'CANCELLED'}
+
+        translate = bpy.app.translations.pgettext_iface
+        message = 'A newer version is available' if has_update else 'The importer is up to date'
+        if bpy.app.background or context.window is None:
+            self.report({'INFO'}, translate(message) + f' ({available})')
+            return {'FINISHED'}
+
+        def draw_popup(menu, _context):
+            menu.layout.label(text=translate('Installed: %s') % RELEASE)
+            menu.layout.label(text=translate('Latest: %s') % available)
+            if has_update:
+                menu.layout.operator('wm.url_open', text='Open GitHub releases', icon='URL').url = RELEASES_URL
+
+        context.window_manager.popup_menu(draw_popup, title=translate(message), icon='INFO')
+        return {'FINISHED'}
+
+
 class LAZ_OT_report_issue(Operator):
     bl_idname = 'laz.report_issue'
     bl_label = 'Report a bug'
@@ -899,6 +960,7 @@ class LAZ_PT_about(Panel):
         technical.operator_context = 'INVOKE_DEFAULT'
         technical.operator('wm.path_open', text='Open README', icon='TEXT').filepath = str(ROOT / readme)
         technical.operator(LAZ_OT_report_issue.bl_idname, icon='URL')
+        technical.operator(LAZ_OT_check_updates.bl_idname, icon='FILE_REFRESH')
 
         social = layout.box()
         social.label(text='Social media')
@@ -913,7 +975,7 @@ class LAZ_PT_about(Panel):
 
 _CLASSES = (
     LAZ_OT_import, LAZ_OT_log, LAZ_OT_apply_controls, LAZ_OT_repair_panel,
-    LAZ_OT_report_issue, LAZ_PT_main_v22, LAZ_PT_about,
+    LAZ_OT_report_issue, LAZ_OT_check_updates, LAZ_PT_main_v22, LAZ_PT_about,
 )
 
 def menu_func(self, context):
@@ -979,6 +1041,8 @@ def unregister():
     if bpy.app.timers.is_registered(upgrade_laz_data):
         bpy.app.timers.unregister(upgrade_laz_data)
     _LAZ_PENDING.clear()
+    if bpy.app.timers.is_registered(show_support_prompt):
+        bpy.app.timers.unregister(show_support_prompt)
     if bpy.app.timers.is_registered(laz_update_timer):
         bpy.app.timers.unregister(laz_update_timer)
     bpy.types.TOPBAR_MT_file_import.remove(menu_func)

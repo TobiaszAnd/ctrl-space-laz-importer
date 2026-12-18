@@ -4,6 +4,17 @@
 from bpy.app import translations
 
 _POLISH = {
+    "Check for updates": "Sprawdź aktualizacje",
+    "Compare the installed version with the latest release on GitHub Pages": "Porównaj zainstalowaną wersję z najnowszym wydaniem na GitHub Pages",
+    "Enable Allow Online Access in Blender to check for updates": "Włącz dostęp do internetu w Blenderze, aby sprawdzić aktualizacje",
+    "Could not check the latest version. Try again later": "Nie udało się sprawdzić najnowszej wersji. Spróbuj ponownie później",
+    "A newer version is available": "Dostępna jest nowsza wersja",
+    "The importer is up to date": "Importer jest aktualny",
+    "Installed: %s": "Zainstalowana: %s",
+    "Latest: %s": "Najnowsza: %s",
+    "Open GitHub releases": "Otwórz wydania na GitHubie",
+    "Five imports completed.": "Masz za sobą pięć importów.",
+    "If the importer saved you time, you can support its development.": "Jeśli importer oszczędził Ci czas, możesz wesprzeć jego rozwój.",
     "Technical help": "Pomoc techniczna",
     "Social media": "Media społecznościowe",
     "Support the importer": "Wesprzyj rozwój",

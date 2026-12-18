@@ -4,7 +4,7 @@
 
 [English documentation](README.md)
 
-**Wersja beta · 1.0.0-beta.7**<br>
+**Wersja beta · 1.0.0-beta.8**<br>
 **Autorzy**<br>
 Tobiasz Chwalibóg<br>
 Marcin Ciulkin
@@ -13,7 +13,7 @@ Dodatek do Blendera do pracy z lokalnymi chmurami punktów LAS i LAZ, m.in. z Ge
 
 ## Instalacja
 
-1. Pobierz z sekcji **Releases** plik `ctrl_space_laz_importer-1.0.0-beta.7.zip`.
+1. Pobierz z sekcji **Releases** plik `ctrl_space_laz_importer-1.0.0-beta.8.zip`.
 2. Jeśli masz wcześniejszą wersję importera LAZ, wyłącz ją w preferencjach, aby uniknąć konfliktu operatorów.
 3. W Blenderze otwórz **Edit → Preferences → Add-ons**, rozwiń menu w prawym górnym rogu i wybierz **Install from Disk**.
 4. Wskaż pobrany ZIP bez rozpakowywania. Po instalacji sprawdź, czy rozszerzenie jest włączone.
@@ -43,6 +43,8 @@ Przy dużych zbiorach zacznij od jednego arkusza. Zmniejsz **Widok 3D [%]** i u�
 
 ## Aktualizacje w Blenderze
 
+Wybierz **O dodatku i wsparcie → Pomoc techniczna → Sprawdź aktualizacje**, aby porównać zainstalowaną wersję z najnowszym wydaniem. Przycisk działa też w instalacji z ZIP-a i korzysta z ustawienia dostępu do internetu w Blenderze.
+
 Aby otrzymywać powiadomienia o nowych wersjach, dodaj [repozytorium rozszerzenia](https://tobiaszand.github.io/ctrl-space-laz-importer/) i zainstaluj z niego dodatek. Jeżeli masz już wersję z lokalnego ZIP-a, wyłącz ją przed włączeniem kopii z repozytorium. Zostaw włączoną jedną kopię.
 
 ## Zgłoszenia
@@ -52,6 +54,8 @@ Kliknij **Zgłoś błąd** w panelu **O dodatku i wsparcie** lub pod przyciskiem
 W zgłoszeniu podaj wersję Blendera, liczbę i rozmiar plików oraz kroki odtworzenia. Przycisk z ikoną dokumentu obok importu otwiera folder logów w katalogu danych użytkownika rozszerzeń Blendera. Przed wysłaniem logu sprawdź zapisane w nim lokalne ścieżki.
 
 ## Wesprzyj rozwój
+
+Po pięciu operacjach importu, w których wczytał się co najmniej jeden plik, Blender raz wyświetli propozycję wsparcia. Licznik jest zapisywany lokalnie między sesjami.
 
 Jeśli importer oszczędził Ci czas przy projekcie lub wizualizacji, możesz postawić nam wirtualną kawę. Wpłaty pomagają znaleźć czas na testy z większymi chmurami, poprawki i kolejne wydania.
 
@@ -67,4 +71,4 @@ Kod dodatku jest udostępniony na licencji [GNU GPL v3 lub nowszej](LICENSE.txt)
 
 ## Publikacja aktualizacji
 
-Zbuduj ZIP i opublikuj wydanie GitHub z odpowiadającym mu tagiem, np. `v1.0.0-beta.7`. Przed opublikowaniem dołącz `ctrl_space_laz_importer-1.0.0-beta.7.zip`. Workflow **Publish Blender update feed** publikuje na GitHub Pages najwyższą dostępną wersję, w tym bety.
+Zbuduj ZIP i opublikuj wydanie GitHub z odpowiadającym mu tagiem, np. `v1.0.0-beta.8`. Przed opublikowaniem dołącz `ctrl_space_laz_importer-1.0.0-beta.8.zip`. Workflow **Publish Blender update feed** publikuje na GitHub Pages najwyższą dostępną wersję, w tym bety.

@@ -1,6 +1,6 @@
 schema_version = "1.0.0"
 id = "ctrl_space_laz_importer"
-version = "1.0.0-beta.7"
+version = "1.0.0-beta.8"
 name = "Crtl+Space LAZ importer"
 tagline = "Import LAS and LAZ point clouds into Blender"
 maintainer = "Tobiasz Chwalibóg, Marcin Ciulkin (Ctrl+Space Architecture)"
@@ -17,4 +17,5 @@ wheels = [
 ]
 
 [permissions]
-files = "Read point clouds and write cache and logs"
+network = "Check GitHub Pages for importer updates on request"
+files = "Read clouds and save cache, logs and support settings"
