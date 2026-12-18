@@ -1,6 +1,7 @@
 <img src="assets/ctrl-space-logo.png" alt="Logo Ctrl+Space Architecture" width="160">
 
-# Crtl+Space LAZ importer
+# Ctrl+Space  Architecture is loading…
+# Geoportal LAZ importer
 
 [English documentation](README.md)
 
