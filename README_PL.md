@@ -21,12 +21,13 @@ Tobiasz Chwalibóg · Marcin Ciulkin
 
 1. Wybierz **File → Import → Chmura Punktów Geoportal** lub w widoku 3D otwórz **N → LAZ** i kliknij **Importuj LAS / LAZ**.
 2. Wskaż jeden lub kilka plików. Każdy arkusz trafia do kolekcji z podziałem na klasy punktów.
-3. W panelu **LAZ**, w sekcji **Klasy we wszystkich arkuszach**, włączaj i wyłączaj poszczególne klasy, np. grunt, roślinność i budynki. Kolekcje każdego arkusza znajdziesz też w Outlinerze.
+3. Otwórz panel **LAZ**, aby sterować widocznością i wyglądem chmury.
 
 Przy imporcie wielu arkuszy używaj plików w tym samym układzie współrzędnych, aby zachować ich wzajemne położenie.
 
 ## Sterowanie chmurą
 
+- **Widoczność warstw** — w sekcji **Klasy we wszystkich arkuszach** włączaj i wyłączaj klasy punktów, np. grunt, roślinność lub budynki. Aby ukryć kolekcję tylko w jednym arkuszu, użyj Outlinera.
 - **Widok 3D [%]** i **Render [%]** niezależnie ustawiają gęstość punktów. Render ustawiony na 0% ukrywa chmurę w renderze.
 - **Średnica [m]** zmienia rozmiar punktów.
 - **Cieniowanie w widoku 3D** i **Cieniowanie w renderze** pozwalają uwzględnić oświetlenie sceny. Efekt w widoku 3D zobaczysz w podglądzie materiału lub trybie renderowanym.

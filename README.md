@@ -21,12 +21,13 @@ Tobiasz Chwalibóg · Marcin Ciulkin
 
 1. Choose **File → Import → Geoportal Point Cloud**, or open **N → LAZ** in the 3D View and click **Import LAS / LAZ**.
 2. Select one or more files. Each tile is organized into collections by point class.
-3. In the **LAZ** panel, use **Classes across all tiles** to show or hide individual classes such as ground, vegetation and buildings. Use the Outliner to browse the collections of each tile.
+3. Open the **LAZ** panel to control cloud visibility and appearance.
 
 Keep tiles in the same coordinate system to preserve their relative positions.
 
 ## Control the cloud
 
+- **Layer visibility** — use **Classes across all tiles** to show or hide point classes such as ground, vegetation or buildings. To hide a collection in just one tile, use the Outliner.
 - **Viewport [%]** and **Render [%]** set point density separately. Set Render to 0% to hide the cloud in the render.
 - **Diameter [m]** adjusts point size.
 - **Viewport shading** and **Render shading** control how scene lighting affects the cloud. Use Material Preview or Rendered view to see shading in the viewport.
