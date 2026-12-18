@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ctrl+Space · Geoportal LAZ importer</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1118;--panel:#111d28;--text:#f2f1eb;--muted:#a8b7c5;--line:#283c4c;--cyan:#76bed8;--orange:#f08b53}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 "Segoe UI",system-ui,sans-serif}
+a{color:inherit;text-decoration:none}button{font:inherit;cursor:pointer}a:focus-visible,button:focus-visible{outline:2px solid var(--cyan);outline-offset:4px}
+.wrap{width:min(1160px,calc(100% - 64px));margin:auto}
+header{border-bottom:1px solid var(--line);background:#0d151e}.nav{height:78px;display:flex;align-items:center;justify-content:space-between}
+.brand{display:flex;align-items:center;gap:12px;font-weight:650;letter-spacing:.02em}.brand img{width:44px;height:44px;object-fit:contain}.brand small{display:block;color:var(--muted);font-size:11px;font-weight:500;letter-spacing:.16em;text-transform:uppercase;line-height:1.3}
+.navlinks,.languages{display:flex;align-items:center;gap:20px}.navlinks>a{font-size:14px;color:var(--muted)}.languages{gap:2px;border:1px solid var(--line);border-radius:8px;padding:3px}.languages button{border:0;background:transparent;color:var(--muted);padding:4px 9px;border-radius:5px;font-size:12px;font-weight:650}.languages button.active{background:#263c4b;color:#e5f6ff}
+.hero{margin-top:42px;border:1px solid var(--line);border-radius:20px;overflow:hidden;background:linear-gradient(120deg,#172634,#101a25 65%,#10202c);display:grid;grid-template-columns:1fr .99fr;min-height:400px;position:relative}
+.intro{padding:42px 12px 42px 40px;position:relative;z-index:1}.badge{display:inline-flex;align-items:center;gap:8px;border:1px solid #4d493e;background:#29241f;color:#ffad7b;padding:4px 11px;border-radius:999px;font-size:12px;font-weight:650;letter-spacing:.04em}
+.badge:before{content:"";width:7px;height:7px;background:var(--orange);border-radius:50%}
+h1{font-size:clamp(34px,4.4vw,62px);line-height:1.07;letter-spacing:-.055em;margin:19px 0 15px;font-weight:700}h1 span{color:var(--cyan)}.lead{color:var(--muted);font-size:17px;line-height:1.6;max-width:510px;margin:0 0 25px}
+.actions{display:flex;align-items:center;flex-wrap:wrap;gap:12px}.primary,.secondary{display:inline-flex;align-items:center;justify-content:center;gap:9px;border-radius:9px;padding:12px 18px;font-size:15px;font-weight:650}.primary{background:var(--orange);color:#17120e;border:1px solid #ffa16e}.primary:hover{background:#ffa46d}.secondary{border:1px solid #3b5263;color:#dcebf3;background:#152430}.secondary:hover{border-color:var(--cyan)}
+.meta{color:#8fa4b5;font-size:12px;margin:15px 0 0}
+.art{position:relative;min-height:360px;overflow:hidden;background:radial-gradient(ellipse at 60% 48%,#254254 0%,#132331 48%,transparent 75%)}
+.art canvas{width:100%;height:100%;position:absolute;inset:0}.artlabel{position:absolute;bottom:15px;right:20px;font:10px/1.3 Consolas,monospace;color:#85a9bc;letter-spacing:.13em;text-transform:uppercase}
+.sectionhead{display:flex;align-items:center;gap:12px;margin:34px 0 14px}h2{font-size:23px;letter-spacing:-.035em;margin:0}.sectionhead:before{content:"";width:22px;height:2px;background:var(--cyan)}
+.features{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.card{background:#111b25;border:1px solid var(--line);border-radius:13px;padding:19px 20px}.icon{width:31px;height:31px;color:var(--cyan);margin-bottom:8px;display:block}.card h3{margin:0 0 5px;font-size:17px;letter-spacing:-.02em}.card p,.steps p{margin:0;color:var(--muted);font-size:14px;line-height:1.55}
+.install{border:1px solid var(--line);border-radius:13px;background:#111b25;padding:20px 22px;display:flex;justify-content:space-between;align-items:center;gap:22px}.steps{display:flex;gap:22px;flex-wrap:wrap}.step{display:flex;gap:10px;align-items:flex-start;max-width:270px}.num{display:grid;place-items:center;flex:none;width:25px;height:25px;border:1px solid #3e6578;border-radius:7px;color:var(--cyan);font-size:13px;font-weight:700}.step strong{font-size:14px}.copy{white-space:nowrap}
+footer{border-top:1px solid var(--line);margin-top:35px;padding:21px 0 28px;color:var(--muted);font-size:13px}.foot{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}.footlinks{display:flex;gap:17px;flex-wrap:wrap}.footlinks a:hover,.navlinks>a:hover{color:var(--cyan)}#toast{color:var(--cyan);font-size:13px;margin:8px 0 0;min-height:18px}
+@media(max-width:800px){.hero{grid-template-columns:1fr}.intro{padding:28px 25px 12px}.art{min-height:265px}.features{grid-template-columns:1fr}.install{align-items:flex-start;flex-direction:column}.wrap{width:calc(100% - 32px)}.hero{margin-top:20px}.nav{height:66px}.navlinks{gap:9px}.navlinks>a{display:none}.steps{flex-direction:column;gap:12px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+
+.art{margin:0;padding:20px;min-height:320px;display:flex;flex-direction:column;justify-content:center;gap:8px;background:transparent}
+.art img{display:block;width:100%;height:auto;max-height:350px;object-fit:contain;border:1px solid #3b5263;border-radius:12px;background:#1a2229}
+.art figcaption{font-size:12px;color:var(--muted);text-align:right}
+.features .card p,.steps p{font-size:15px;line-height:1.6}
+.install{display:block}.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}.step{max-width:none}.step strong{font-size:16px}.step p{margin-top:5px}
+.update-note{color:var(--muted);font-size:14px;margin:12px 0 0}
+@media(max-width:800px){.art{min-height:0;padding:10px 24px 24px}.steps{display:flex}}
+</style>
+</head>
+<body>
+<header><div class="wrap nav">
+<a class="brand" href="#top"><img src="ctrl-space-logo.png" alt="Logo Ctrl+Space"><div>Architecture is loading...</div></a>
+<div class="navlinks"><a href="https://github.com/TobiaszAnd/ctrl-space-laz-importer">GitHub ↗</a><div class="languages" aria-label="Language"><button id="pl" class="active" onclick="language('pl')">PL</button><button id="en" onclick="language('en')">EN</button></div></div>
+</div></header>
+<main id="top" class="wrap">
+<section class="hero">
+<div class="intro">
+<div class="badge" data-pl="{{BADGE_PL}}" data-en="{{BADGE_EN}}">{{BADGE_PL}}</div>
+<h1>Geoportal <span>LAZ</span><br>Importer</h1>
+<p class="lead" data-pl="Importuj chmury punktów LAS i LAZ z polskiego Geoportalu prosto do Blendera. Kontroluj warstwy, kolory i wygląd renderu." data-en="Import LAS and LAZ point clouds from the Polish Geoportal into Blender. Control layers, colors and render appearance.">Importuj chmury punktów LAS i LAZ z polskiego Geoportalu prosto do Blendera. Kontroluj warstwy, kolory i wygląd renderu.</p>
+<div class="actions"><a class="primary" href="{{RELEASE_URL}}" data-pl="↓  Pobierz dodatek" data-en="↓  Download add-on">↓  Pobierz dodatek</a><a class="secondary" href="#install" data-pl="Jak zainstalować" data-en="Installation guide">Jak zainstalować</a></div>
+<p class="meta">Blender 5.2 · Windows x64 · {{VERSION}}</p>
+</div>
+<figure class="art"><img src="geoportal-cloud.png" alt="Chmura punktów Geoportal w Blenderze"><figcaption data-pl="Przykład importu chmury w Blenderze" data-en="Example point cloud import in Blender">Przykład importu chmury w Blenderze</figcaption></figure>
+</section>
+<div class="sectionhead"><h2 data-pl="Praca z chmurą" data-en="Working with point clouds">Praca z chmurą</h2></div>
+<section class="features">
+<article class="card"><svg class="icon" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 10 16 4l11 6-11 6zM5 16l11 6 11-6M5 22l11 6 11-6"/></svg><h3 data-pl="Widoczność warstw" data-en="Layer visibility">Widoczność warstw</h3><p data-pl="W panelu N → LAZ znajdź Klasy we wszystkich arkuszach. Zaznacz lub odznacz grunt, roślinność albo budynki, aby pokazać lub ukryć daną klasę we wszystkich arkuszach. Kolekcje pojedynczego arkusza znajdziesz w Outlinerze." data-en="In N → LAZ, find Classes across all tiles. Toggle ground, vegetation or buildings to show or hide a class across all tiles. Browse individual tile collections in the Outliner.">W panelu N → LAZ znajdź Klasy we wszystkich arkuszach. Zaznacz lub odznacz grunt, roślinność albo budynki, aby pokazać lub ukryć daną klasę we wszystkich arkuszach. Kolekcje pojedynczego arkusza znajdziesz w Outlinerze.</p></article>
+<article class="card"><svg class="icon" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="6" width="24" height="17" rx="3"/><path d="M11 28h10m-5-5v5M8 17l5-5 4 4 5-7 4 5"/></svg><h3 data-pl="Widok i render" data-en="Viewport and render">Widok i render</h3><p data-pl="Suwak Widok 3D [%] zmniejsza gęstość punktów podczas pracy. Render [%] działa niezależnie. Ustaw 0%, aby ukryć chmurę w renderze. Średnica [m] zmienia wielkość punktów." data-en="Viewport [%] controls point density while working. Render [%] works independently. Set it to 0% to hide the cloud in the render. Diameter [m] changes point size.">Suwak Widok 3D [%] zmniejsza gęstość punktów podczas pracy. Render [%] działa niezależnie. Ustaw 0%, aby ukryć chmurę w renderze. Średnica [m] zmienia wielkość punktów.</p></article>
+<article class="card"><svg class="icon" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="16" cy="16" r="11"/><path d="M16 5v22M5 16h22M8 8l16 16M24 8 8 24"/></svg><h3 data-pl="Kolor i cieniowanie" data-en="Color and shading">Kolor i cieniowanie</h3><p data-pl="Jeśli plik zawiera RGB, dopasuj jasność, kontrast i nasycenie. Włącz cieniowanie widoku lub renderu, aby światło sceny wpływało na wygląd punktów." data-en="If the file contains RGB, adjust brightness, contrast and saturation. Enable viewport or render shading to let scene lighting affect the points.">Jeśli plik zawiera RGB, dopasuj jasność, kontrast i nasycenie. Włącz cieniowanie widoku lub renderu, aby światło sceny wpływało na wygląd punktów.</p></article>
+</section>
+<div class="sectionhead" id="install"><h2 data-pl="Instalacja i pierwszy import" data-en="Installation and first import">Instalacja i pierwszy import</h2></div>
+<section class="install"><div class="steps">
+<div class="step"><span class="num">1</span><div><strong data-pl="Pobierz paczkę" data-en="Download the ZIP">Pobierz paczkę</strong><p data-pl="Kliknij Pobierz dodatek i pobierz plik ZIP z wydania GitHub. Nie rozpakowuj go." data-en="Select Download add-on and get the ZIP from the GitHub release. Keep it zipped.">Kliknij Pobierz dodatek i pobierz plik ZIP z wydania GitHub. Nie rozpakowuj go.</p></div></div>
+<div class="step"><span class="num">2</span><div><strong data-pl="Zainstaluj w Blenderze" data-en="Install in Blender">Zainstaluj w Blenderze</strong><p data-pl="Otwórz Edit → Preferences → Add-ons. Z menu w prawym górnym rogu wybierz Install from Disk, wskaż ZIP i włącz dodatek." data-en="Open Edit → Preferences → Add-ons. In the top-right menu choose Install from Disk, select the ZIP and enable the add-on.">Otwórz Edit → Preferences → Add-ons. Z menu w prawym górnym rogu wybierz Install from Disk, wskaż ZIP i włącz dodatek.</p></div></div>
+<div class="step"><span class="num">3</span><div><strong data-pl="Zaimportuj chmurę" data-en="Import a cloud">Zaimportuj chmurę</strong><p data-pl="W widoku 3D naciśnij N, otwórz zakładkę LAZ i kliknij Importuj LAS / LAZ. Wybierz jeden lub kilka arkuszy." data-en="In the 3D View press N, open the LAZ tab and click Import LAS / LAZ. Select one or more tiles.">W widoku 3D naciśnij N, otwórz zakładkę LAZ i kliknij Importuj LAS / LAZ. Wybierz jeden lub kilka arkuszy.</p></div></div>
+</div></section>
+<p class="update-note" data-pl="Aktualizacje sprawdzisz w panelu LAZ → O dodatku i wsparcie → Sprawdź aktualizacje." data-en="Check for updates in LAZ → About and support → Check for updates.">Aktualizacje sprawdzisz w panelu LAZ → O dodatku i wsparcie → Sprawdź aktualizacje.</p>
+
+</main>
+<footer><div class="wrap foot"><span>© Ctrl+Space Architecture · Tobiasz Chwalibóg &amp; Marcin Ciulkin</span><div class="footlinks"><a href="https://github.com/TobiaszAnd/ctrl-space-laz-importer/issues" data-pl="Zgłoś błąd" data-en="Report a bug">Zgłoś błąd</a><a href="https://buycoffee.to/ctrl.space.architecture" data-pl="Postaw kawę" data-en="Buy a coffee">Postaw kawę</a><a href="https://github.com/TobiaszAnd/ctrl-space-laz-importer" >GitHub</a></div></div></footer>
+<script>
+let lang='pl';
+function language(l){lang=l;document.documentElement.lang=l;document.querySelectorAll('[data-pl]').forEach(e=>e.textContent=e.dataset[l]);document.querySelectorAll('.languages button').forEach(e=>e.classList.toggle('active',e.id===l));document.getElementById('toast').textContent=''}
+</script>
+</body></html>

@@ -73,37 +73,27 @@ def write_site(output, entry):
         json.dumps({"version": "v1", "blocklist": [], "data": packages}, indent=2) + "\n",
         encoding="utf-8",
     )
-    install_link = ""
-    if entry:
-        query = urllib.parse.urlencode({
-            "repository": PAGES + "index.json",
-            "blender_version_min": entry["blender_version_min"],
-            "platforms": ",".join(entry["platforms"]),
-        })
-        install_url = html.escape(entry["archive_url"] + "?" + query, quote=True)
-        version = html.escape(entry["version"])
-        install_link = f'<p><a href="{install_url}">Download or drag into Blender · {version}</a></p>'
-    (output / "index.html").write_text(f"""<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Crtl+Space LAZ importer</title>
-  <style>body{{font:1rem/1.6 system-ui,sans-serif;max-width:48rem;margin:3rem auto;padding:0 1.25rem}} a{{overflow-wrap:anywhere}}</style>
-</head>
-<body>
-  <h1>Crtl+Space LAZ importer</h1>
-  {install_link}
-  <p>Add <a href="./index.json">{PAGES}index.json</a> in
-  Blender under Preferences → Get Extensions → Repositories → Add Remote Repository.
-  Install the importer from that repository and enable Check for Updates on Startup.</p>
-  <p lang="pl">Dodaj powyższy adres jako zdalne repozytorium rozszerzeń w Blenderze.
-  Zainstaluj importer z tego repozytorium i włącz sprawdzanie aktualizacji przy uruchomieniu.</p>
-  <p><a href="{GITHUB}/issues">Report a bug / Zgłoś błąd</a> ·
-  <a href="{GITHUB}/releases">Release history / Wydania</a></p>
-</body>
-</html>
-""", encoding="utf-8")
+    site = Path(__file__).resolve().parent / "site"
+    template = (site / "index.template.html").read_text(encoding="utf-8")
+    version = entry["version"] if entry else ""
+    prerelease = re.search(r"-beta\.(\d+)$", version)
+    if prerelease:
+        badge_pl = f"Publiczna beta {prerelease.group(1)}"
+        badge_en = f"Public beta {prerelease.group(1)}"
+    else:
+        badge_pl = "Wydanie" if entry else "Brak wydania"
+        badge_en = "Release" if entry else "No release yet"
+    release_url = f"{GITHUB}/releases/tag/v{version}" if entry else f"{GITHUB}/releases"
+    for marker, value in {
+        "{{VERSION}}": version or "—",
+        "{{BADGE_PL}}": badge_pl,
+        "{{BADGE_EN}}": badge_en,
+        "{{RELEASE_URL}}": release_url,
+    }.items():
+        template = template.replace(marker, html.escape(value, quote=True))
+    (output / "index.html").write_text(template, encoding="utf-8")
+    for asset in ("ctrl-space-logo.png", "geoportal-cloud.png"):
+        shutil.copyfile(site / asset, output / asset)
 
 
 def main():
