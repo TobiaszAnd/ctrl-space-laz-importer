@@ -13,11 +13,11 @@ import shutil
 import logging
 from datetime import datetime
 from uuid import uuid4
-from urllib.parse import urlencode
 from pathlib import Path
 from bpy.app.handlers import persistent
 import bpy.utils.previews
 from .branding import ABOUT_NAME, AUTHORS, DISPLAY_NAME, ISSUES_URL, RELEASE, SOCIAL_LINKS, SUPPORT_URL
+from .diagnostics import ImportFailure, SessionDiagnostics
 from .translations import TRANSLATIONS, polish_locale
 from bpy.types import Operator, Panel, OperatorFileListElement
 from bpy.props import IntProperty, FloatProperty, BoolProperty, StringProperty, CollectionProperty, EnumProperty
@@ -55,6 +55,7 @@ CLASSES = {
 
 _logger = logging.getLogger(__name__)
 _last_import_failure = None
+_diagnostics = SessionDiagnostics(LOG_DIR / f'laz_report_{SESSION_ID}.txt')
 
 def class_label(cid):
     translate = bpy.app.translations.pgettext_iface
@@ -75,6 +76,26 @@ def log(msg, *args):
             h.flush()
     except Exception as exc:
         print('[LAZ LOG]', msg, args, str(exc))
+
+def diagnostic_environment():
+    return (
+        f"- Extension: {RELEASE}\n"
+        f"- Blender: {bpy.app.version_string}\n"
+        f"- System: {platform.system()} {platform.release()} ({platform.machine()})"
+    )
+
+
+def save_diagnostic_report():
+    try:
+        _diagnostics.save(diagnostic_environment())
+    except OSError as exc:
+        log('Could not write diagnostic report: %s', exc)
+
+
+def prepare_error_report(operation, exc):
+    _diagnostics.failure(operation, exc)
+    save_diagnostic_report()
+
 
 def deps():
     import numpy as np
@@ -321,9 +342,11 @@ def laz_update_timer():
                 apply_global_controls(scene)
                 log('GLOBAL APPLY auto revision=%d scene=%s', revision, scene.name)
             except Exception as exc:
+                prepare_error_report('Automatic refresh', exc)
                 log('GLOBAL APPLY ERROR: %s\n%s', exc, traceback.format_exc())
         return _LAZ_TIMER_INTERVAL if waiting or _LAZ_PENDING else None
     except Exception as exc:
+        prepare_error_report('Refresh timer', exc)
         log('TIMER ERROR %s\n%s', exc, traceback.format_exc())
         return None
 
@@ -377,6 +400,7 @@ class LAZ_OT_apply_controls(Operator):
             self.report({'INFO'}, 'LAZ settings applied')
             return {'FINISHED'}
         except Exception as exc:
+            prepare_error_report('Manual refresh', exc)
             log('GLOBAL APPLY manual ERROR %s\n%s', exc, traceback.format_exc())
             self.report({'ERROR'}, str(exc))
             return {'CANCELLED'}
@@ -504,6 +528,8 @@ class LAZ_OT_import(Operator, ImportHelper):
         if not paths:
             self.report({'ERROR'}, 'No LAS/LAZ files selected')
             return {'CANCELLED'}
+        _diagnostics.record(f'Import started: {len(paths)} file(s), read batch size {self.batch_size}')
+        save_diagnostic_report()
         log('=== START BATCH %s files=%d names=%s ===', RELEASE, len(paths), [str(p) for p in paths])
         success, errors, imported = 0, [], []
         for ix, path in enumerate(paths, 1):
@@ -518,13 +544,17 @@ class LAZ_OT_import(Operator, ImportHelper):
         try:
             apply_global_controls(context.scene)
         except Exception as exc:
+            prepare_error_report('Apply settings after import', exc)
             log('Global UI apply failure: %s\n%s', exc, traceback.format_exc())
         if imported:
             try:
                 frame_imported_bounds(context, imported)
             except Exception as exc:
+                prepare_error_report('Frame imported cloud', exc)
                 log('FRAMING ERROR %s\n%s', exc, traceback.format_exc())
         log('=== END BATCH success=%d error=%d ===', success, len(errors))
+        _diagnostics.record(f'Import finished: {success} of {len(paths)} file(s) imported')
+        save_diagnostic_report()
         if errors:
             _last_import_failure = (success, len(paths))
             self.report({'WARNING'}, bpy.app.translations.pgettext_rpt('LAZ: imported %d/%d; failed: %s. Log: %s') % (
@@ -547,13 +577,13 @@ class LAZ_OT_import(Operator, ImportHelper):
             if not self.allow_duplicate:
                 for existing in scene.collection.children_recursive:
                     if str(existing.get('source_laz', '')) == str(path):
-                        raise RuntimeError('This file is already in the scene. Remove it or allow reimporting.')
+                        raise ImportFailure('already imported', 'This file is already in the scene. Remove it or allow reimporting.')
             np, laspy = deps()
             with laspy.open(str(path)) as reader:
                 header = reader.header
                 point_count = int(header.point_count)
                 if point_count <= 0:
-                    raise RuntimeError('The LAS/LAZ file contains no points')
+                    raise ImportFailure('empty point cloud', 'The LAS/LAZ file contains no points')
                 first = not all(k in scene for k in ORIGIN_KEYS)
                 if first:
                     origin = (float((header.mins[0] + header.maxs[0]) * 0.5),
@@ -582,7 +612,7 @@ class LAZ_OT_import(Operator, ImportHelper):
                                 rgb_div257 = rgb_div257 and bool(np.all((a % 257) == 0))
                     scanned += len(chunk)
                 if scanned != point_count or sum(counts.values()) != point_count:
-                    raise RuntimeError('LAS/LAZ point and class counts do not match')
+                    raise ImportFailure('point count mismatch', 'LAS/LAZ point and class counts do not match')
                 # Dane RGB w 8 bitach lub 16 bitach o wartosciach x257 daja sie
                 # przechowac w BYTE_COLOR bez utraty wartosci kanalow.
                 byte_color = not has_rgb or max_rgb <= 255 or rgb_div257
@@ -596,7 +626,8 @@ class LAZ_OT_import(Operator, ImportHelper):
                 free_disk = shutil.disk_usage(base_dir).free
                 log('CACHE dir=%s estimated_bytes=%d disk_free=%d', base_dir, needed_disk, free_disk)
                 if free_disk < needed_disk * 1.2:
-                    raise RuntimeError('Not enough space on the cache drive. About %.1f GB required' % (needed_disk*1.2/1e9))
+                    raise ImportFailure('insufficient cache space',
+                                       'Not enough space on the cache drive. About %.1f GB required' % (needed_disk*1.2/1e9))
                 tempdir = Path(tempfile.mkdtemp(prefix='blender_laz_', dir=str(base_dir)))
                 # Cache jest plikiem mapowanym na dysku, a nie pelna tablica w RAM.
                 arrays = {}
@@ -638,7 +669,8 @@ class LAZ_OT_import(Operator, ImportHelper):
                 except NameError:
                     pass
                 if offsets != counts:
-                    raise RuntimeError('Cache counts do not match the class totals: %s != %s' % (offsets, counts))
+                    raise ImportFailure('cache count mismatch',
+                                       'Cache counts do not match the class totals: %s != %s' % (offsets, counts))
                 for xyz, rgba in arrays.values():
                     xyz.flush(); rgba.flush()
                 log('PASS2 complete points=%d elapsed=%.1fs RAM=%s', sum(offsets.values()), time.perf_counter()-started, available_memory())
@@ -692,11 +724,13 @@ class LAZ_OT_import(Operator, ImportHelper):
                     coll['laz_max_' + axis] = float(header.maxs[i] - origin[i])
                 coll['classification_summary'] = ', '.join('%d:%d' % v for v in sorted(counts.items()))
                 laz_parent_collection(scene).children.link(coll)
+                _diagnostics.record(f'Imported cloud: {total} points, {len(counts)} classes')
                 log('SUCCESS total=%d classes=%d objects=%d seconds=%.1f RAM=%s',
                     total, len(counts), len(counts), time.perf_counter()-started, available_memory())
             return (tuple(float(header.mins[i] - origin[i]) for i in range(3)),
                     tuple(float(header.maxs[i] - origin[i]) for i in range(3)))
         except Exception as exc:
+            prepare_error_report('Import file', exc)
             log('ERROR total=%d message=%s\n%s', total, exc, traceback.format_exc())
             try:
                 clean_collection(coll)
@@ -738,8 +772,10 @@ class LAZ_PT_main_v22(Panel):
         row = layout.row(align=True)
         row.operator(LAZ_OT_import.bl_idname, text='Import LAS / LAZ', icon='IMPORT')
         row.operator(LAZ_OT_log.bl_idname, text='', icon='TEXT')
-        if _last_import_failure is not None:
-            layout.operator('laz.report_issue', icon='URL')
+        if _diagnostics.failure_seen:
+            report_row = layout.row()
+            report_row.operator_context = 'INVOKE_DEFAULT'
+            report_row.operator('laz.report_issue', icon='URL')
         try:
             scene = context.scene
             display = layout.box()
@@ -782,6 +818,7 @@ class LAZ_PT_main_v22(Panel):
                 box.prop(scene, prop, text='%03d %s' % (cid, class_label(cid)))
             layout.label(text=bpy.app.translations.pgettext_iface('Session log: ') + LOG_FILE.name[:24], icon='TEXT')
         except Exception as exc:
+            prepare_error_report('Draw LAZ panel', exc)
             log('DRAW %s ERROR: %s\n%s', RELEASE, str(exc).split(' -  enum ')[0], traceback.format_exc(limit=4).split(' -  enum ')[0])
             layout.label(text='Panel error. See the session log', icon='ERROR')
             layout.operator('laz.repair_panel', text='Repair settings', icon='FILE_REFRESH')
@@ -805,12 +842,25 @@ class LAZ_OT_report_issue(Operator):
     bl_label = 'Report a bug'
     bl_description = 'Open a GitHub issue draft with basic diagnostic information'
 
+    include_log: BoolProperty(
+        name='Include the latest session log',
+        description='Add recent diagnostic events without project names or local paths',
+        default=True,
+        options={'SKIP_SAVE'},
+    )
+
+    def invoke(self, context, event):
+        save_diagnostic_report()
+        return context.window_manager.invoke_props_dialog(self, width=360)
+
+    def draw(self, context):
+        self.layout.prop(self, 'include_log')
+        if _diagnostics.report_path.is_file():
+            self.layout.operator('wm.path_open', text='Open diagnostic report',
+                                 icon='TEXT').filepath = str(_diagnostics.report_path)
+
     def execute(self, context):
-        diagnostics = (
-            f"- Extension: {RELEASE}\n"
-            f"- Blender: {bpy.app.version_string}\n"
-            f"- System: {platform.system()} {platform.release()} ({platform.machine()})"
-        )
+        diagnostics = diagnostic_environment()
         if _last_import_failure is not None:
             successful, total = _last_import_failure
             diagnostics += f"\n- Last import batch: {successful} of {total} file(s) imported"
@@ -820,8 +870,9 @@ class LAZ_OT_report_issue(Operator):
             "## Expected result / Oczekiwany wynik\n\n"
             "## Environment / Środowisko\n" + diagnostics
         )
-        query = urlencode({'title': '[Bug] ', 'body': body})
-        return bpy.ops.wm.url_open(url=f'{ISSUES_URL}?{query}')
+        save_diagnostic_report()
+        url = _diagnostics.issue_url(ISSUES_URL, body, self.include_log)
+        return bpy.ops.wm.url_open(url=url)
 
 
 class LAZ_PT_about(Panel):
@@ -843,13 +894,21 @@ class LAZ_PT_about(Panel):
             layout.label(text=author)
         layout.label(text=bpy.app.translations.pgettext_iface('Version %s') % RELEASE)
         readme = 'README_PL.md' if polish_locale() else 'README.md'
-        layout.operator('wm.path_open', text='Open README', icon='TEXT').filepath = str(ROOT / readme)
-        layout.operator(LAZ_OT_report_issue.bl_idname, icon='URL')
+        technical = layout.box()
+        technical.label(text='Technical help')
+        technical.operator_context = 'INVOKE_DEFAULT'
+        technical.operator('wm.path_open', text='Open README', icon='TEXT').filepath = str(ROOT / readme)
+        technical.operator(LAZ_OT_report_issue.bl_idname, icon='URL')
+
+        social = layout.box()
+        social.label(text='Social media')
         for label, url in SOCIAL_LINKS:
-            layout.operator('wm.url_open', text=label, icon='URL').url = url
+            social.operator('wm.url_open', text=label, icon='URL').url = url
+
         if SUPPORT_URL:
-            layout.label(text='Help support the importer')
-            layout.operator('wm.url_open', text='Buy us a coffee', icon='HEART').url = SUPPORT_URL
+            support = layout.box()
+            support.label(text='Support the importer')
+            support.operator('wm.url_open', text='Buy us a coffee', icon='HEART').url = SUPPORT_URL
 
 
 _CLASSES = (
@@ -906,6 +965,7 @@ def register():
     bpy.app.handlers.load_post.append(migrate_laz_on_load)
     bpy.app.handlers.render_pre.append(apply_pending_render_controls)
     bpy.app.timers.register(upgrade_laz_data)
+    _diagnostics.record('Extension enabled')
     log('REGISTER plugin version=%s Blender=%s session=%s panel=%s props=%s', RELEASE, bpy.app.version_string, SESSION_ID, LAZ_PT_main_v22.bl_idname, [x for x in ('laz_display_percent','laz_render_percent','laz_point_diameter','laz_brightness','laz_contrast','laz_saturation') if hasattr(bpy.types.Scene,x)])
 
 def unregister():

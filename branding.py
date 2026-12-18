@@ -2,7 +2,7 @@
 AUTHORS = ("Tobiasz Chwalibóg", "Marcin Ciulkin")
 DISPLAY_NAME = "Crtl+Space LAZ importer"
 ABOUT_NAME = "Crtl+Space Architecture is loading..."
-RELEASE = "1.0.0-beta.6"
+RELEASE = "1.0.0-beta.7"
 SOCIAL_LINKS = (
     ("YouTube", "https://www.youtube.com/@CtrlSpaceArchitecture"),
     ("Instagram", "https://www.instagram.com/ctrl.space.architecture/"),

@@ -4,6 +4,12 @@
 from bpy.app import translations
 
 _POLISH = {
+    "Technical help": "Pomoc techniczna",
+    "Social media": "Media społecznościowe",
+    "Support the importer": "Wesprzyj rozwój",
+    "Include the latest session log": "Dołącz log z ostatniej sesji",
+    "Add recent diagnostic events without project names or local paths": "Dodaj ostatnie zdarzenia diagnostyczne bez nazw projektów i lokalnych ścieżek",
+    "Open diagnostic report": "Otwórz raport diagnostyczny",
     "Report a bug": "Zgłoś błąd",
     "Open a GitHub issue draft with basic diagnostic information": "Otwórz szkic zgłoszenia na GitHubie z podstawową diagnostyką",
     "Point Cloud (.las/.laz)": "Chmura punktów (.las/.laz)",

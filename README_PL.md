@@ -4,7 +4,7 @@
 
 [English documentation](README.md)
 
-**Wersja beta · 1.0.0-beta.6**<br>
+**Wersja beta · 1.0.0-beta.7**<br>
 **Autorzy**<br>
 Tobiasz Chwalibóg<br>
 Marcin Ciulkin
@@ -13,7 +13,7 @@ Dodatek do Blendera do pracy z lokalnymi chmurami punktów LAS i LAZ, m.in. z Ge
 
 ## Instalacja
 
-1. Pobierz z sekcji **Releases** plik `ctrl_space_laz_importer-1.0.0-beta.6.zip`.
+1. Pobierz z sekcji **Releases** plik `ctrl_space_laz_importer-1.0.0-beta.7.zip`.
 2. Jeśli masz wcześniejszą wersję importera LAZ, wyłącz ją w preferencjach, aby uniknąć konfliktu operatorów.
 3. W Blenderze otwórz **Edit → Preferences → Add-ons**, rozwiń menu w prawym górnym rogu i wybierz **Install from Disk**.
 4. Wskaż pobrany ZIP bez rozpakowywania. Po instalacji sprawdź, czy rozszerzenie jest włączone.
@@ -47,7 +47,7 @@ Aby otrzymywać powiadomienia o nowych wersjach, dodaj [repozytorium rozszerzeni
 
 ## Zgłoszenia
 
-Kliknij **Zgłoś błąd** w panelu **O dodatku i wsparcie** lub pod przyciskiem **Importuj LAS / LAZ** po błędzie importu. Blender otworzy szkic publicznego [zgłoszenia na GitHubie](https://github.com/TobiaszAnd/ctrl-space-laz-importer/issues) z podstawowymi informacjami diagnostycznymi. Sprawdź treść przed wysłaniem. Szkic zawiera jedynie dane opisane w formularzu. Logi, lokalne ścieżki i nazwy plików projektowych pozostają na komputerze.
+Kliknij **Zgłoś błąd** w panelu **O dodatku i wsparcie** lub pod przyciskiem **Importuj LAS / LAZ** po błędzie importu. Blender otworzy szkic publicznego [zgłoszenia na GitHubie](https://github.com/TobiaszAnd/ctrl-space-laz-importer/issues) z podstawowymi informacjami diagnostycznymi. Sprawdź treść przed wysłaniem. Po wykryciu błędu dodatek przygotowuje lokalny raport diagnostyczny. Opcja **Dołącz log z ostatniej sesji** dodaje ostatnie zdarzenia do treści zgłoszenia. **Otwórz raport diagnostyczny** pokazuje pełny raport do udostępnienia z bieżącej sesji. Raport pomija lokalne ścieżki, nazwy plików projektowych i surowe komunikaty zapisane w logu.
 
 W zgłoszeniu podaj wersję Blendera, liczbę i rozmiar plików oraz kroki odtworzenia. Przycisk z ikoną dokumentu obok importu otwiera folder logów w katalogu danych użytkownika rozszerzeń Blendera. Przed wysłaniem logu sprawdź zapisane w nim lokalne ścieżki.
 
@@ -67,4 +67,4 @@ Kod dodatku jest udostępniony na licencji [GNU GPL v3 lub nowszej](LICENSE.txt)
 
 ## Publikacja aktualizacji
 
-Zbuduj ZIP i opublikuj wydanie GitHub z odpowiadającym mu tagiem, np. `v1.0.0-beta.6`. Przed opublikowaniem dołącz `ctrl_space_laz_importer-1.0.0-beta.6.zip`. Workflow **Publish Blender update feed** publikuje na GitHub Pages najwyższą dostępną wersję, w tym bety.
+Zbuduj ZIP i opublikuj wydanie GitHub z odpowiadającym mu tagiem, np. `v1.0.0-beta.7`. Przed opublikowaniem dołącz `ctrl_space_laz_importer-1.0.0-beta.7.zip`. Workflow **Publish Blender update feed** publikuje na GitHub Pages najwyższą dostępną wersję, w tym bety.
