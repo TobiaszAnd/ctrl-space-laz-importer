@@ -5,7 +5,7 @@
 
 [Polska instrukcja](README_PL.md)
 
-**Beta · 1.0.0-beta.10**<br>
+**Beta · 1.0.0-beta.12**<br>
 **Authors**<br>
 Tobiasz Chwalibóg<br>
 Marcin Ciulkin
@@ -14,7 +14,7 @@ A Blender extension built for LAS and LAZ point clouds from the Polish Geoportal
 
 ## Installation
 
-1. Download `ctrl_space_laz_importer-1.0.0-beta.10.zip` from **Releases**.
+1. Download `ctrl_space_laz_importer-1.0.0-beta.12.zip` from **Releases**.
 2. If you have an earlier standalone LAZ importer enabled, disable it in Preferences to avoid conflicting import operators.
 3. In Blender, go to **Edit → Preferences → Add-ons**, open the menu in the upper-right corner, and choose **Install from Disk**.
 4. Select the ZIP without extracting it and make sure the extension is enabled.
@@ -72,4 +72,11 @@ The extension code is licensed under the [GNU GPL v3 or later](LICENSE.txt). The
 
 ## Publishing an update
 
-Build the ZIP and publish it as a GitHub Release with a matching tag, for example `v1.0.0-beta.10`. Attach `ctrl_space_laz_importer-1.0.0-beta.10.zip` before publishing. The **Publish Blender update feed** workflow publishes the highest available version to GitHub Pages, including betas.
+Build the ZIP and publish it as a GitHub Release with a matching tag, for example `v1.0.0-beta.12`. Attach `ctrl_space_laz_importer-1.0.0-beta.12.zip` before publishing. The **Publish Blender update feed** workflow publishes the highest available version to GitHub Pages, including betas.
+
+
+### Update notifications
+
+The importer checks for updates after Blender starts when online access is enabled. The update popup shows the English or Polish release summary and offers **Update now**, **Skip version**, and **Never show again**. Updating installs the verified package into the same Blender repository. You can still check manually from **About and support**. Failed network checks stay silent.
+
+For each release, update the version and the one-sentence English and Polish descriptions in `release-notes.json` before building the ZIP. The publishing workflow copies these notes to the update feed.

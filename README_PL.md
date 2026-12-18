@@ -4,7 +4,7 @@
 
 [English documentation](README.md)
 
-**Wersja beta · 1.0.0-beta.10**<br>
+**Wersja beta · 1.0.0-beta.12**<br>
 **Autorzy**<br>
 Tobiasz Chwalibóg<br>
 Marcin Ciulkin
@@ -13,7 +13,7 @@ Dodatek do Blendera stworzony do importu chmur punktów LAS i LAZ z Geoportalu. 
 
 ## Instalacja
 
-1. Pobierz z sekcji **Releases** plik `ctrl_space_laz_importer-1.0.0-beta.10.zip`.
+1. Pobierz z sekcji **Releases** plik `ctrl_space_laz_importer-1.0.0-beta.12.zip`.
 2. Jeśli masz wcześniejszą wersję importera LAZ, wyłącz ją w preferencjach, aby uniknąć konfliktu operatorów.
 3. W Blenderze otwórz **Edit → Preferences → Add-ons**, rozwiń menu w prawym górnym rogu i wybierz **Install from Disk**.
 4. Wskaż pobrany ZIP bez rozpakowywania. Po instalacji sprawdź, czy rozszerzenie jest włączone.
@@ -71,4 +71,11 @@ Kod dodatku jest udostępniony na licencji [GNU GPL v3 lub nowszej](LICENSE.txt)
 
 ## Publikacja aktualizacji
 
-Zbuduj ZIP i opublikuj wydanie GitHub z odpowiadającym mu tagiem, np. `v1.0.0-beta.10`. Przed opublikowaniem dołącz `ctrl_space_laz_importer-1.0.0-beta.10.zip`. Workflow **Publish Blender update feed** publikuje na GitHub Pages najwyższą dostępną wersję, w tym bety.
+Zbuduj ZIP i opublikuj wydanie GitHub z odpowiadającym mu tagiem, np. `v1.0.0-beta.12`. Przed opublikowaniem dołącz `ctrl_space_laz_importer-1.0.0-beta.12.zip`. Workflow **Publish Blender update feed** publikuje na GitHub Pages najwyższą dostępną wersję, w tym bety.
+
+
+### Powiadomienia o aktualizacjach
+
+Po uruchomieniu Blendera dodatek sprawdza aktualizacje, jeśli włączono dostęp do internetu. Okno pokazuje opis zmian po polsku lub angielsku i oferuje opcje **Aktualizuj**, **Pomiń wersję** oraz **Nie pokazuj więcej**. Aktualizacja instaluje zweryfikowaną paczkę w tym samym repozytorium Blendera. Ręczne sprawdzanie pozostaje dostępne w sekcji **O dodatku i wsparcie**. Błędy połączenia nie wyświetlają komunikatów.
+
+Przed zbudowaniem wydania zmień wersję i jednozdaniowe opisy po angielsku i polsku w `release-notes.json`. Proces publikacji kopiuje je do kanału aktualizacji.

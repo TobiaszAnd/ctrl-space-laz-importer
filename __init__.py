@@ -24,7 +24,7 @@ from .branding import (
 from .diagnostics import ImportFailure, SessionDiagnostics
 from .support_prompt import is_support_milestone, record_successful_import
 from .translations import TRANSLATIONS, polish_locale
-from .update_check import latest_version, version_key
+from . import update_ui
 from bpy.types import Operator, Panel, OperatorFileListElement
 from bpy.props import IntProperty, FloatProperty, BoolProperty, StringProperty, CollectionProperty, EnumProperty
 from bpy_extras.io_utils import ImportHelper
@@ -886,77 +886,6 @@ def show_support_prompt():
     return None
 
 
-class LAZ_OT_check_updates(Operator):
-    bl_idname = 'laz.check_updates'
-    bl_label = 'Check for updates'
-    bl_description = 'Compare the installed version with the latest release on GitHub Pages'
-
-    allow_online: BoolProperty(default=False, options={'HIDDEN', 'SKIP_SAVE'})
-
-    def invoke(self, context, _event):
-        if bpy.app.online_access or context.window is None:
-            return self.execute(context)
-
-        translate = bpy.app.translations.pgettext_iface
-        if bpy.app.online_access_override:
-            def draw_offline(menu, _context):
-                menu.layout.label(text='Blender was started with --offline-mode.')
-                menu.layout.label(text='Restart Blender without --offline-mode to check in the app.')
-                menu.layout.operator('wm.url_open', text='Open GitHub releases', icon='URL').url = RELEASES_URL
-
-            context.window_manager.popup_menu(
-                draw_offline, title=translate('Blender is in offline mode'), icon='INFO')
-            return {'FINISHED'}
-
-        self.allow_online = True
-        return context.window_manager.invoke_props_dialog(
-            self, width=450, title=translate('Allow online access'),
-            confirm_text=translate('Allow and check for updates'),
-        )
-
-    def draw(self, context):
-        self.layout.label(text='Blender has online access disabled.')
-        self.layout.label(text='Allow internet access in Blender and check GitHub for updates?')
-        self.layout.separator()
-        self.layout.label(text='You can change this Blender-wide setting in:')
-        self.layout.label(text='Preferences > System > Network > Allow Online Access')
-        self.layout.operator('wm.url_open', text='Open GitHub releases', icon='URL').url = RELEASES_URL
-
-    def execute(self, context):
-        if not bpy.app.online_access:
-            if bpy.app.online_access_override:
-                self.report({'WARNING'}, 'Restart Blender without --offline-mode to check in the app.')
-                return {'CANCELLED'}
-            if self.allow_online:
-                context.preferences.system.use_online_access = True
-            if not bpy.app.online_access:
-                self.report({'WARNING'}, 'Preferences > System > Network > Allow Online Access')
-                return {'CANCELLED'}
-
-        try:
-            available = latest_version(UPDATE_FEED_URL, 'ctrl_space_laz_importer')
-            has_update = version_key(available) > version_key(RELEASE)
-        except (OSError, ValueError) as exc:
-            log('Update check failed: %s', exc)
-            self.report({'WARNING'}, 'Could not check the latest version. Try again later')
-            return {'CANCELLED'}
-
-        translate = bpy.app.translations.pgettext_iface
-        message = 'A newer version is available' if has_update else 'The importer is up to date'
-        if bpy.app.background or context.window is None:
-            self.report({'INFO'}, translate(message) + f' ({available})')
-            return {'FINISHED'}
-
-        def draw_popup(menu, _context):
-            menu.layout.label(text=translate('Installed: %s') % RELEASE)
-            menu.layout.label(text=translate('Latest: %s') % available)
-            if has_update:
-                menu.layout.operator('wm.url_open', text='Open GitHub releases', icon='URL').url = RELEASES_URL
-
-        context.window_manager.popup_menu(draw_popup, title=translate(message), icon='INFO')
-        return {'FINISHED'}
-
-
 class LAZ_OT_report_issue(Operator):
     bl_idname = 'laz.report_issue'
     bl_label = 'Report a bug'
@@ -1019,7 +948,7 @@ class LAZ_PT_about(Panel):
         technical.operator_context = 'INVOKE_DEFAULT'
         technical.operator('wm.path_open', text='Open README', icon='TEXT').filepath = str(ROOT / readme)
         technical.operator(LAZ_OT_report_issue.bl_idname, icon='URL')
-        technical.operator(LAZ_OT_check_updates.bl_idname, icon='FILE_REFRESH')
+        technical.operator(update_ui.LAZ_OT_check_updates.bl_idname, icon='FILE_REFRESH')
 
         social = layout.box()
         social.label(text='Social media')
@@ -1034,7 +963,7 @@ class LAZ_PT_about(Panel):
 
 _CLASSES = (
     LAZ_OT_import, LAZ_OT_log, LAZ_OT_apply_controls, LAZ_OT_repair_panel,
-    LAZ_OT_report_issue, LAZ_OT_check_updates, LAZ_OT_dismiss_support,
+    LAZ_OT_report_issue, *update_ui.CLASSES, LAZ_OT_dismiss_support,
     LAZ_PT_main_v22, LAZ_PT_about,
 )
 
@@ -1087,11 +1016,13 @@ def register():
     bpy.app.handlers.load_post.append(migrate_laz_on_load)
     bpy.app.handlers.render_pre.append(apply_pending_render_controls)
     bpy.app.timers.register(upgrade_laz_data)
+    update_ui.configure(USER_DIR)
     _diagnostics.record('Extension enabled')
     log('REGISTER plugin version=%s Blender=%s session=%s panel=%s props=%s', RELEASE, bpy.app.version_string, SESSION_ID, LAZ_PT_main_v22.bl_idname, [x for x in ('laz_display_percent','laz_render_percent','laz_point_diameter','laz_brightness','laz_contrast','laz_saturation') if hasattr(bpy.types.Scene,x)])
 
 def unregister():
     global _brand_icons, _support_prompt_count
+    update_ui.shutdown()
     _support_prompt_count = None
     bpy.app.translations.unregister(__package__)
     if _brand_icons is not None:

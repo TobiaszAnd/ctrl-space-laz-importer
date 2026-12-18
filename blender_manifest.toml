@@ -1,6 +1,6 @@
 schema_version = "1.0.0"
 id = "ctrl_space_laz_importer"
-version = "1.0.0-beta.10"
+version = "1.0.0-beta.12"
 name = "Crtl+Space LAZ importer"
 tagline = "Import Geoportal LAS and LAZ point clouds"
 maintainer = "Tobiasz Chwalibóg, Marcin Ciulkin (Ctrl+Space Architecture)"

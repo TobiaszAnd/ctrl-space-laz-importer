@@ -127,6 +127,18 @@ def main():
         archive = args.output / args.archive.name
         shutil.copyfile(args.archive, archive)
 
+    # The bilingual notes are shipped inside the extension and copied to the
+    # public feed for clients that need to show them before downloading the ZIP.
+    if archive:
+        with zipfile.ZipFile(archive) as package:
+            notes = json.loads(package.read("release-notes.json"))
+        if notes.get("version") != archive.name.removeprefix(EXTENSION_ID + "-").removesuffix(".zip"):
+            raise ValueError("Release notes version does not match the package")
+        if not all(isinstance(notes.get(lang), str) and 0 < len(notes[lang]) <= 240
+                   for lang in ("en", "pl")):
+            raise ValueError("Release notes must include short English and Polish descriptions")
+        (args.output / "release-notes.json").write_text(
+            json.dumps(notes, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     entry = package_index(archive) if archive else None
     if asset and (entry["archive_size"] != asset["size"]
                   or (asset.get("digest") and entry["archive_hash"] != asset["digest"])):
