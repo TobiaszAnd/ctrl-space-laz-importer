@@ -1,0 +1,100 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Polish strings for Blender's translation system."""
+
+from bpy.app import translations
+
+_POLISH = {
+    "Report a bug": "Zgłoś błąd",
+    "Open a GitHub issue draft with basic diagnostic information": "Otwórz szkic zgłoszenia na GitHubie z podstawową diagnostyką",
+    "Point Cloud (.las/.laz)": "Chmura punktów (.las/.laz)",
+    "Apply LAZ settings": "Zastosuj ustawienia LAZ",
+    "Apply settings to all LAZ clouds once": "Jednorazowo zastosuj ustawienia do wszystkich chmur LAZ",
+    "LAZ settings applied": "Zastosowano ustawienia LAZ",
+    "Import LAS or LAZ point clouds into the Blender scene": "Importuj chmury punktów LAS lub LAZ do sceny Blendera",
+    "Points per read batch": "Punkty w partii odczytu",
+    "Read batches do not create extra objects": "Partie odczytu nie tworzą dodatkowych obiektów",
+    "Point diameter [m]": "Średnica punktu [m]",
+    "Allow reimporting the same file": "Zezwól na ponowny import tego samego pliku",
+    "Cache folder (empty = system default)": "Folder cache (pusty = systemowy)",
+    "No LAS/LAZ files selected": "Nie wybrano plików LAS/LAZ",
+    "LAZ: imported %d/%d; failed: %s. Log: %s": "LAZ: zaimportowano %d/%d, błędy: %s. Log: %s",
+    "Imported %d file(s) and framed the result in the 3D view": "Liczba zaimportowanych plików: %d. Dopasowano widok 3D",
+    "Open log folder": "Otwórz folder logów",
+    "Import LAS / LAZ": "Importuj LAS / LAZ",
+    "Point display and shading": "Wyświetlanie i cieniowanie punktów",
+    "Viewport [%]": "Widok 3D [%]",
+    "Render [%]": "Render [%]",
+    "Shading controls appear after import": "Cieniowanie dostępne po imporcie chmury",
+    "Viewport shading": "Cieniowanie w widoku 3D",
+    "Render shading": "Cieniowanie w renderze",
+    "All tiles": "Wszystkie arkusze",
+    "Viewport refresh": "Odświeżanie widoku",
+    "Mode": "Tryb",
+    "Apply": "Zastosuj",
+    "Settings pending": "Ustawienia czekają na zastosowanie",
+    "Automatic: 0.4 s after a change": "Automatycznie: 0,4 s po zmianie",
+    "Diameter [m]": "Średnica [m]",
+    "RGB color (Col attribute)": "Kolor RGB (atrybut Col)",
+    "Brightness": "Jasność",
+    "Contrast": "Kontrast",
+    "Saturation": "Nasycenie",
+    "Classes across all tiles": "Klasy we wszystkich arkuszach",
+    "Import a LAS or LAZ file to see its classes": "Zaimportuj plik LAS lub LAZ, aby zobaczyć jego klasy",
+    "Class %d": "Klasa %d",
+    "Session log: ": "Log sesji: ",
+    "Panel error. See the session log": "Błąd panelu. Szczegóły w logu sesji",
+    "Repair settings": "Napraw ustawienia",
+    "Repair LAZ panel settings": "Napraw ustawienia panelu LAZ",
+    "LAZ panel settings repaired": "Ustawienia panelu LAZ naprawione",
+    "About and support": "O dodatku i wsparcie",
+    "Version %s": "Wersja %s",
+    "Open README": "Otwórz README",
+    "Help support the importer": "Wesprzyj rozwój importera",
+    "Buy us a coffee": "Postaw nam kawę",
+    "Refresh": "Odświeżanie",
+    "Delayed (0.4 s)": "Opóźnione (0,4 s)",
+    "Update once after the last change": "Jedna aktualizacja po ostatniej zmianie",
+    "Manual": "Ręczne",
+    "Changes take effect when you click Apply": "Ustawienia zaczną działać po kliknięciu Zastosuj",
+    "Points in the 3D viewport [%]": "Punkty w widoku 3D [%]",
+    "Changes point display without removing any data": "Zmienia wyświetlanie punktów bez usuwania danych",
+    "Points in the render [%]": "Punkty w renderze [%]",
+    "0% hides the cloud in the render and keeps the full cloud in the scene": "0% ukrywa chmurę w renderze, a pełna chmura pozostaje w scenie",
+    "Other classes": "Inne klasy",
+    "Created, never classified": "Nigdy niesklasyfikowane",
+    "Unclassified": "Nieprzypisane",
+    "Ground": "Grunt",
+    "Low vegetation": "Roślinność niska",
+    "Medium vegetation": "Roślinność średnia",
+    "High vegetation": "Roślinność wysoka",
+    "Building": "Budynki",
+    "Low noise": "Szum niski",
+    "Reserved (8)": "Zarezerwowane (8)",
+    "Water": "Woda",
+    "Rail": "Kolej",
+    "Road surface": "Drogi",
+    "Reserved (12)": "Zarezerwowane (12)",
+    "Wire – guard": "Przewody odgromowe",
+    "Wire – conductor": "Przewody energetyczne",
+    "Transmission tower": "Słupy energetyczne",
+    "Wire connector": "Łączniki przewodów",
+    "Bridge deck": "Mosty",
+    "High noise": "Szum wysoki",
+    "Overhead structure": "Konstrukcje nadziemne",
+    "Ignored ground": "Grunt ignorowany",
+    "Snow": "Śnieg",
+    "Class": "Klasa",
+}
+
+# Blender uses default context for RNA labels and a separate one for operators.
+TRANSLATIONS = {
+    'pl_PL': {
+        (context, english): polish
+        for english, polish in _POLISH.items()
+        for context in (translations.contexts.default, translations.contexts.operator_default)
+    },
+}
+
+
+def polish_locale():
+    return translations.locale.split('_', 1)[0] == 'pl'

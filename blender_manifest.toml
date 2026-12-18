@@ -1,0 +1,20 @@
+schema_version = "1.0.0"
+id = "ctrl_space_laz_importer"
+version = "1.0.0-beta.6"
+name = "Crtl+Space LAZ importer"
+tagline = "Import LAS and LAZ point clouds into Blender"
+maintainer = "Tobiasz Chwalibóg, Marcin Ciulkin (Ctrl+Space Architecture)"
+type = "add-on"
+blender_version_min = "5.2.0"
+license = ["SPDX:GPL-3.0-or-later"]
+platforms = ["windows-x64"]
+tags = ["Import-Export"]
+website = "https://tobiaszand.github.io/ctrl-space-laz-importer/"
+support = "https://github.com/TobiaszAnd/ctrl-space-laz-importer/issues"
+wheels = [
+  "./wheels/laspy-2.7.0-py3-none-any.whl",
+  "./wheels/lazrs-0.9.0-cp313-cp313-win_amd64.whl",
+]
+
+[permissions]
+files = "Read point clouds and write cache and logs"
