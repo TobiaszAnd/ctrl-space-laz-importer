@@ -34,11 +34,45 @@ footer{border-top:1px solid var(--line);margin-top:35px;padding:21px 0 28px;colo
 .install{display:block}.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}.step{max-width:none}.step strong{font-size:16px}.step p{margin-top:5px}
 .update-note{color:var(--muted);font-size:14px;margin:12px 0 0}
 @media(max-width:800px){.art{min-height:0;padding:10px 24px 24px}.steps{display:flex}}
+
+.brand-name{display:block;font-size:19px;line-height:1.2;font-weight:700;letter-spacing:-.025em}
+.brand-caption{display:block;font-size:12px;line-height:1.4;color:var(--muted);font-weight:500;letter-spacing:.015em}
+.social-rail{position:fixed;right:12px;top:50%;transform:translateY(-50%);z-index:5;display:flex;flex-direction:column;gap:7px;padding:7px;background:#111d28;border:1px solid #304554;border-radius:13px;box-shadow:0 6px 20px #0005}
+.social-rail a{width:37px;height:37px;display:grid;place-items:center;border:1px solid transparent;border-radius:8px;color:#b5c8d6;background:#182734;transition:color .15s,background .15s,border-color .15s}
+.social-rail a:hover,.social-rail a:focus-visible{color:#fff;background:#294254;border-color:#76bed8}
+.social-rail svg{width:20px;height:20px}
+@media(min-width:801px) and (max-width:1270px){.wrap{width:min(1160px,calc(100% - 112px));margin-left:auto;margin-right:65px}}
+@media(max-width:800px){.social-rail{right:5px;padding:4px;gap:4px;border-radius:10px}.social-rail a{width:29px;height:32px}.social-rail svg{width:17px;height:17px}.wrap{width:calc(100% - 57px);margin-left:12px;margin-right:45px}.brand-name{font-size:17px}.brand-caption{font-size:11px}}
+
+.social-rail{right:12px;gap:12px;padding:12px;border-radius:20px;background:#111d28e8}
+.social-rail a{width:74px;height:74px;border-radius:15px;color:white;border:1px solid #ffffff30;box-shadow:0 3px 10px #0004}
+.social-rail a svg{width:40px;height:40px}
+.social-rail a[aria-label="YouTube"]{background:#ff0033}
+.social-rail a[aria-label="Instagram"]{background:radial-gradient(circle at 30% 105%,#ffd879 0%,#ffb04a 22%,#f44372 48%,#b52da6 70%,#5747d5 100%)}
+.social-rail a[aria-label="Facebook"]{background:#1877f2}
+.social-rail a:hover,.social-rail a:focus-visible{color:white;border-color:white;filter:brightness(1.12)}
+@media(max-width:800px){.social-rail{right:6px;padding:7px;gap:8px;border-radius:15px}.social-rail a{width:58px;height:64px;border-radius:12px}.social-rail a svg{width:34px;height:34px}}
+
+.social-rail a{width:74px;height:74px;aspect-ratio:1 / 1;flex:0 0 auto;box-sizing:border-box}
+.social-rail a svg{width:40px;height:40px;aspect-ratio:1 / 1;flex:none}
+.install-target{border:2px solid transparent;border-radius:16px;padding:0 10px 10px;margin:0 -12px;scroll-margin-top:18px}
+.install-target.is-highlighted{animation:install-highlight 2.2s ease-out}
+@keyframes install-highlight{
+  0%,35%{background:#203c4b;border-color:#76bed8;box-shadow:0 0 0 4px #76bed833}
+  100%{background:transparent;border-color:transparent;box-shadow:0 0 0 0 transparent}
+}
+@media(max-width:800px){.social-rail a{width:58px;height:58px;aspect-ratio:1 / 1}.social-rail a svg{width:34px;height:34px}}
+@media(prefers-reduced-motion:reduce){.install-target.is-highlighted{animation:none;background:#203c4b;border-color:#76bed8}}
+
+.social-rail{right:12px;padding:6px;gap:6px;border-radius:13px}
+.social-rail a{width:44px;height:44px;min-width:44px;min-height:44px;aspect-ratio:1 / 1;border-radius:9px}
+.social-rail a svg{width:24px;height:24px;aspect-ratio:1 / 1}
+@media(max-width:800px){.social-rail{right:6px;padding:5px;gap:5px}.social-rail a{width:44px;height:44px}.social-rail a svg{width:24px;height:24px}}
 </style>
 </head>
 <body>
 <header><div class="wrap nav">
-<a class="brand" href="#top"><img src="ctrl-space-logo.png" alt="Logo Ctrl+Space"><div>Architecture is loading...</div></a>
+<a class="brand" href="#top"><img src="ctrl-space-logo.png" alt="Logo Ctrl+Space"><div><span class="brand-name">Ctrl + Space</span><span class="brand-caption">Architecture is loading...</span></div></a>
 <div class="navlinks"><a href="https://github.com/TobiaszAnd/ctrl-space-laz-importer">GitHub ↗</a><div class="languages" aria-label="Language"><button id="pl" class="active" onclick="language('pl')">PL</button><button id="en" onclick="language('en')">EN</button></div></div>
 </div></header>
 <main id="top" class="wrap">
@@ -58,18 +92,35 @@ footer{border-top:1px solid var(--line);margin-top:35px;padding:21px 0 28px;colo
 <article class="card"><svg class="icon" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="6" width="24" height="17" rx="3"/><path d="M11 28h10m-5-5v5M8 17l5-5 4 4 5-7 4 5"/></svg><h3 data-pl="Widok i render" data-en="Viewport and render">Widok i render</h3><p data-pl="Suwak Widok 3D [%] zmniejsza gęstość punktów podczas pracy. Render [%] działa niezależnie. Ustaw 0%, aby ukryć chmurę w renderze. Średnica [m] zmienia wielkość punktów." data-en="Viewport [%] controls point density while working. Render [%] works independently. Set it to 0% to hide the cloud in the render. Diameter [m] changes point size.">Suwak Widok 3D [%] zmniejsza gęstość punktów podczas pracy. Render [%] działa niezależnie. Ustaw 0%, aby ukryć chmurę w renderze. Średnica [m] zmienia wielkość punktów.</p></article>
 <article class="card"><svg class="icon" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="16" cy="16" r="11"/><path d="M16 5v22M5 16h22M8 8l16 16M24 8 8 24"/></svg><h3 data-pl="Kolor i cieniowanie" data-en="Color and shading">Kolor i cieniowanie</h3><p data-pl="Jeśli plik zawiera RGB, dopasuj jasność, kontrast i nasycenie. Włącz cieniowanie widoku lub renderu, aby światło sceny wpływało na wygląd punktów." data-en="If the file contains RGB, adjust brightness, contrast and saturation. Enable viewport or render shading to let scene lighting affect the points.">Jeśli plik zawiera RGB, dopasuj jasność, kontrast i nasycenie. Włącz cieniowanie widoku lub renderu, aby światło sceny wpływało na wygląd punktów.</p></article>
 </section>
-<div class="sectionhead" id="install"><h2 data-pl="Instalacja i pierwszy import" data-en="Installation and first import">Instalacja i pierwszy import</h2></div>
+<div id="install" class="install-target" tabindex="-1"><div class="sectionhead"><h2 data-pl="Instalacja i pierwszy import" data-en="Installation and first import">Instalacja i pierwszy import</h2></div>
 <section class="install"><div class="steps">
 <div class="step"><span class="num">1</span><div><strong data-pl="Pobierz paczkę" data-en="Download the ZIP">Pobierz paczkę</strong><p data-pl="Kliknij Pobierz dodatek i pobierz plik ZIP z wydania GitHub. Nie rozpakowuj go." data-en="Select Download add-on and get the ZIP from the GitHub release. Keep it zipped.">Kliknij Pobierz dodatek i pobierz plik ZIP z wydania GitHub. Nie rozpakowuj go.</p></div></div>
 <div class="step"><span class="num">2</span><div><strong data-pl="Zainstaluj w Blenderze" data-en="Install in Blender">Zainstaluj w Blenderze</strong><p data-pl="Otwórz Edit → Preferences → Add-ons. Z menu w prawym górnym rogu wybierz Install from Disk, wskaż ZIP i włącz dodatek." data-en="Open Edit → Preferences → Add-ons. In the top-right menu choose Install from Disk, select the ZIP and enable the add-on.">Otwórz Edit → Preferences → Add-ons. Z menu w prawym górnym rogu wybierz Install from Disk, wskaż ZIP i włącz dodatek.</p></div></div>
 <div class="step"><span class="num">3</span><div><strong data-pl="Zaimportuj chmurę" data-en="Import a cloud">Zaimportuj chmurę</strong><p data-pl="W widoku 3D naciśnij N, otwórz zakładkę LAZ i kliknij Importuj LAS / LAZ. Wybierz jeden lub kilka arkuszy." data-en="In the 3D View press N, open the LAZ tab and click Import LAS / LAZ. Select one or more tiles.">W widoku 3D naciśnij N, otwórz zakładkę LAZ i kliknij Importuj LAS / LAZ. Wybierz jeden lub kilka arkuszy.</p></div></div>
 </div></section>
-<p class="update-note" data-pl="Aktualizacje sprawdzisz w panelu LAZ → O dodatku i wsparcie → Sprawdź aktualizacje." data-en="Check for updates in LAZ → About and support → Check for updates.">Aktualizacje sprawdzisz w panelu LAZ → O dodatku i wsparcie → Sprawdź aktualizacje.</p>
+<p class="update-note" data-pl="Aktualizacje sprawdzisz w panelu LAZ → O dodatku i wsparcie → Sprawdź aktualizacje." data-en="Check for updates in LAZ → About and support → Check for updates.">Aktualizacje sprawdzisz w panelu LAZ → O dodatku i wsparcie → Sprawdź aktualizacje.</p></div>
 
 </main>
+<nav class="social-rail" aria-label="Social media">
+<a href="https://www.youtube.com/@CtrlSpaceArchitecture" target="_blank" rel="noopener noreferrer" aria-label="YouTube" title="YouTube"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M22 8.1a3 3 0 0 0-2.1-2.2C18 5.4 12 5.4 12 5.4s-6 0-7.9.5A3 3 0 0 0 2 8.1a31 31 0 0 0 0 7.8 3 3 0 0 0 2.1 2.2c1.9.5 7.9.5 7.9.5s6 0 7.9-.5a3 3 0 0 0 2.1-2.2 31 31 0 0 0 0-7.8ZM10 15.5v-7l6 3.5Z"/></svg></a>
+<a href="https://www.instagram.com/ctrl.space.architecture/" target="_blank" rel="noopener noreferrer" aria-label="Instagram" title="Instagram"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.8" r="1" fill="currentColor" stroke="none"/></svg></a>
+<a href="https://www.facebook.com/ctrl.space.architecture/" target="_blank" rel="noopener noreferrer" aria-label="Facebook" title="Facebook"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M14 21v-8h2.8l.5-3.1H14v-2c0-.9.4-1.6 1.8-1.6h1.7V3.5c-.7-.1-1.5-.2-2.4-.2-2.9 0-4.8 1.8-4.8 5v1.6H7.5V13h2.8v8Z"/></svg></a>
+</nav>
 <footer><div class="wrap foot"><span>© Ctrl+Space Architecture · Tobiasz Chwalibóg &amp; Marcin Ciulkin</span><div class="footlinks"><a href="https://github.com/TobiaszAnd/ctrl-space-laz-importer/issues" data-pl="Zgłoś błąd" data-en="Report a bug">Zgłoś błąd</a><a href="https://buycoffee.to/ctrl.space.architecture" data-pl="Postaw kawę" data-en="Buy a coffee">Postaw kawę</a><a href="https://github.com/TobiaszAnd/ctrl-space-laz-importer" >GitHub</a></div></div></footer>
 <script>
 let lang='pl';
 function language(l){lang=l;document.documentElement.lang=l;document.querySelectorAll('[data-pl]').forEach(e=>e.textContent=e.dataset[l]);document.querySelectorAll('.languages button').forEach(e=>e.classList.toggle('active',e.id===l));document.getElementById('toast').textContent=''}
+
+const installLink=document.querySelector('a[href="#install"]');
+const installTarget=document.getElementById('install');
+let highlightTimer;
+installLink.addEventListener('click',()=>{
+  clearTimeout(highlightTimer);
+  installTarget.classList.remove('is-highlighted');
+  void installTarget.offsetWidth;
+  installTarget.classList.add('is-highlighted');
+  installTarget.focus({preventScroll:true});
+  highlightTimer=setTimeout(()=>installTarget.classList.remove('is-highlighted'),2200);
+});
 </script>
 </body></html>
