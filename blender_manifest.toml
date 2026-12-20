@@ -1,6 +1,6 @@
 schema_version = "1.0.0"
 id = "ctrl_space_laz_importer"
-version = "1.1.0-beta.1"
+version = "1.1.0-beta.2.1"
 name = "Crtl+Space LAZ importer"
 tagline = "Import Geoportal LAS and LAZ point clouds"
 maintainer = "Tobiasz Chwalibóg, Marcin Ciulkin (Ctrl+Space Architecture)"
@@ -17,5 +17,5 @@ wheels = [
 ]
 
 [permissions]
-network = "Check GitHub Pages for importer updates on request"
+network = "Browse Geoportal maps and download LiDAR data; check updates"
 files = "Read clouds and save cache, logs and support settings"

@@ -7,7 +7,7 @@
 
 Import Polish Geoportal LAS and LAZ point clouds into Blender. Work with multiple tiles, show or hide point classes, and adjust how the cloud looks in the viewport and final render.
 
-**Public beta 1** · Blender 5.2 · Windows x64
+**Test build · Public beta 2** · Blender 5.2 · Windows x64
 
 Tobiasz Chwalibóg · Marcin Ciulkin
 
@@ -16,6 +16,14 @@ Tobiasz Chwalibóg · Marcin Ciulkin
 1. Download the ZIP from [Releases](https://github.com/TobiaszAnd/ctrl-space-laz-importer/releases).
 2. In Blender, open **Edit → Preferences → Add-ons**, open the menu in the top right and choose **Install from Disk**.
 3. Select the ZIP without extracting it and enable the add-on. Disable any older copy of the importer first.
+
+## Geoportal map
+
+1. Open **N → LAZ → Get from Geoportal** in the 3D viewport to open the map inside Blender. No separate Geoportal browser session is needed.
+2. Search for an address or town and press Enter. Zoom the map with the mouse wheel.
+3. Select tiles on the map, choose the scan year and density, then click **Download & import**.
+
+Downloads are cached locally. You can return to the 3D view while the files download in the background. The LAZ sidebar shows progress and the finished files are imported into the original scene. Enable Online Access in Blender preferences. The map searches both PL-EVRF2007-NH and PL-KRON86-NH data. Tiles imported into a scene must share a horizontal coordinate system and vertical datum; the importer does not transform heights between datums. For an older scene with an unknown CRS, start a new scene. Download speed depends on Geoportal; building large clouds may temporarily block the viewport.
 
 ## Import and explore
 
@@ -37,7 +45,7 @@ For large clouds, reduce viewport density. You can also switch to manual refresh
 
 ## Coordinate systems
 
-The importer has been tested with **LIDAR PL-EVRF2007-NH**. Compatibility with **LIDAR PL-KRON86-NH** is not guaranteed. If you need support for PL-KRON86-NH, [get in touch](https://www.instagram.com/ctrl.space.architecture/) with a sample or a description of your data.
+The importer supports scans from both Geoportal catalogues, **LIDAR PL-EVRF2007-NH** and **LIDAR PL-KRON86-NH**. Import was tested with real data from both datums. Use a common horizontal coordinate system and vertical datum in each scene. The importer does not transform coordinates between systems.
 
 ## Updates and help
 

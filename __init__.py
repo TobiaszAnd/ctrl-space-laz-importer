@@ -24,7 +24,7 @@ from .branding import (
 from .diagnostics import ImportFailure, SessionDiagnostics
 from .support_prompt import is_support_milestone, record_successful_import
 from .translations import TRANSLATIONS, polish_locale
-from . import update_ui
+from . import update_ui, geoportal_ui
 from bpy.types import Operator, Panel, OperatorFileListElement
 from bpy.props import IntProperty, FloatProperty, BoolProperty, StringProperty, CollectionProperty, EnumProperty
 from bpy_extras.io_utils import ImportHelper
@@ -524,6 +524,8 @@ class LAZ_OT_import(Operator, ImportHelper):
                             description='Read batches do not create extra objects')
     diameter: FloatProperty(name='Point diameter [m]', default=0.2, min=0.001, max=2.0, precision=3)
     allow_duplicate: BoolProperty(name='Allow reimporting the same file', default=False)
+    geoportal_crs: StringProperty(default='', options={'HIDDEN', 'SKIP_SAVE'})
+    geoportal_height_crs: StringProperty(default='', options={'HIDDEN', 'SKIP_SAVE'})
     temp_folder: StringProperty(name='Cache folder (empty = system default)', default='', subtype='DIR_PATH')
 
     def execute(self, context):
@@ -602,6 +604,16 @@ class LAZ_OT_import(Operator, ImportHelper):
                 if point_count <= 0:
                     raise ImportFailure('empty point cloud', 'The LAS/LAZ file contains no points')
                 first = not all(k in scene for k in ORIGIN_KEYS)
+                height_crs = self.geoportal_height_crs or 'PL-EVRF2007-NH'
+                if self.geoportal_crs:
+                    if height_crs not in {'PL-EVRF2007-NH','PL-KRON86-NH'}:
+                        raise ImportFailure('unsupported vertical datum','Unsupported Geoportal vertical datum')
+                    if not first:
+                        scene_crs = scene.get('laz_geoportal_crs')
+                        # Earlier beta releases only browsed EVRF2007 data.
+                        scene_height = scene.get('laz_geoportal_height_crs','PL-EVRF2007-NH' if scene_crs else '')
+                        if scene_crs != self.geoportal_crs or scene_height != height_crs:
+                            raise ImportFailure('coordinate system mismatch','The scan and scene use different or unknown horizontal/vertical coordinate systems')
                 if first:
                     origin = (float((header.mins[0] + header.maxs[0]) * 0.5),
                               float((header.mins[1] + header.maxs[1]) * 0.5),
@@ -734,7 +746,12 @@ class LAZ_OT_import(Operator, ImportHelper):
                 if first:
                     for key, val in zip(ORIGIN_KEYS, origin):
                         scene[key] = val
-                    scene['laz_global_crs'] = 'PL-1992 / PL-EVRF2007-NH (bez reprojekcji)'
+                    scene['laz_global_crs'] = (self.geoportal_crs or 'PL-1992') + ' / ' + height_crs + ' (bez reprojekcji)'
+                if self.geoportal_crs:
+                    scene['laz_geoportal_crs'] = self.geoportal_crs
+                    scene['laz_geoportal_height_crs'] = height_crs
+                    coll['laz_geoportal_crs'] = self.geoportal_crs
+                    coll['laz_geoportal_height_crs'] = height_crs
                 coll['point_count'] = total
                 for i, axis in enumerate(('x','y','z')):
                     coll['laz_min_' + axis] = float(header.mins[i] - origin[i])
@@ -786,6 +803,8 @@ class LAZ_PT_main_v22(Panel):
 
     def draw(self, context):
         layout = self.layout
+        if geoportal_ui.draw_panel(layout, context):
+            return
         row = layout.row(align=True)
         row.operator(LAZ_OT_import.bl_idname, text='Import LAS / LAZ', icon='IMPORT')
         row.operator(LAZ_OT_log.bl_idname, text='', icon='TEXT')
@@ -933,6 +952,10 @@ class LAZ_PT_about(Panel):
     bl_category = 'LAZ'
     bl_options = {'DEFAULT_CLOSED'}
 
+    @classmethod
+    def poll(cls, context):
+        return not geoportal_ui.map_active(context)
+
     def draw(self, context):
         layout = self.layout
         logo = _brand_icons.get('logo') if _brand_icons is not None else None
@@ -997,7 +1020,7 @@ def ensure_scene_properties():
     bpy.types.Scene.laz_show_other = BoolProperty(name='Other classes', default=True, update=on_global_change)
     for cid in range(32):
         setattr(bpy.types.Scene, 'laz_class_%02d' % cid,
-                BoolProperty(name='Class', default=True, update=on_global_change))
+                BoolProperty(name='Class', default=cid != 12, update=on_global_change))
 
 def register():
     global _brand_icons
@@ -1016,12 +1039,14 @@ def register():
     bpy.app.handlers.load_post.append(migrate_laz_on_load)
     bpy.app.handlers.render_pre.append(apply_pending_render_controls)
     bpy.app.timers.register(upgrade_laz_data)
+    geoportal_ui.register(USER_DIR)
     update_ui.configure(USER_DIR)
     _diagnostics.record('Extension enabled')
     log('REGISTER plugin version=%s Blender=%s session=%s panel=%s props=%s', RELEASE, bpy.app.version_string, SESSION_ID, LAZ_PT_main_v22.bl_idname, [x for x in ('laz_display_percent','laz_render_percent','laz_point_diameter','laz_brightness','laz_contrast','laz_saturation') if hasattr(bpy.types.Scene,x)])
 
 def unregister():
     global _brand_icons, _support_prompt_count
+    geoportal_ui.unregister()
     update_ui.shutdown()
     _support_prompt_count = None
     bpy.app.translations.unregister(__package__)

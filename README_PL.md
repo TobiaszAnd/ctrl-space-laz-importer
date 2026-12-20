@@ -7,7 +7,7 @@
 
 Importuj chmury punktów LAS i LAZ z polskiego Geoportalu do Blendera. Łącz arkusze, włączaj i wyłączaj klasy punktów oraz ustawiaj wygląd chmury w widoku 3D i renderze.
 
-**Beta publiczna 1** · Blender 5.2 · Windows x64
+**Wersja testowa · beta publiczna 2** · Blender 5.2 · Windows x64
 
 Tobiasz Chwalibóg · Marcin Ciulkin
 
@@ -16,6 +16,14 @@ Tobiasz Chwalibóg · Marcin Ciulkin
 1. Pobierz ZIP z [Releases](https://github.com/TobiaszAnd/ctrl-space-laz-importer/releases).
 2. W Blenderze otwórz **Edit → Preferences → Add-ons**, rozwiń menu w prawym górnym rogu i wybierz **Install from Disk**.
 3. Wskaż ZIP bez rozpakowywania i włącz dodatek. Wcześniejszą kopię importera najpierw wyłącz.
+
+## Mapa Geoportalu
+
+1. W widoku 3D otwórz **N → LAZ → Pobierz z Geoportalu**, aby wyświetlić mapę bezpośrednio w Blenderze. Nie trzeba otwierać Geoportalu w przeglądarce.
+2. Wyszukaj adres lub miejscowość i zatwierdź Enterem. Przybliż mapę kółkiem myszy.
+3. Zaznacz arkusze na mapie, wybierz rocznik i gęstość, a następnie kliknij **Pobierz i importuj**.
+
+Dane są pobierane do lokalnej pamięci podręcznej dodatku. W trakcie pobierania możesz wrócić do widoku 3D. Postęp jest widoczny w panelu LAZ, a gotowe dane zostaną zaimportowane do wybranej sceny. Włącz dostęp do internetu w preferencjach Blendera. Mapa wyszukuje skany w układach PL-EVRF2007-NH i PL-KRON86-NH. Arkusze importowane do jednej sceny muszą mieć zgodny układ poziomy i wysokościowy; dodatek nie przelicza wysokości między układami. W przypadku starszej sceny o nieznanym układzie zacznij w nowej scenie. Pobieranie zależy od prędkości Geoportalu; tworzenie dużej chmury może chwilowo zablokować widok.
 
 ## Import chmury
 
@@ -37,7 +45,7 @@ Przy dużych chmurach zmniejsz gęstość widoku 3D. Możesz też wybrać ręczn
 
 ## Układy współrzędnych
 
-Dodatek był testowany na **LIDAR PL-EVRF2007-NH**. Nie ma gwarancji poprawnego działania dla **LIDAR PL-KRON86-NH**. Jeśli potrzebujesz obsługi PL-KRON86-NH, [napisz do nas](https://www.instagram.com/ctrl.space.architecture/) i podeślij przykładowe dane lub ich opis.
+Dodatek obsługuje skany z obu katalogów Geoportalu, **LIDAR PL-EVRF2007-NH** oraz **LIDAR PL-KRON86-NH**. Import przetestowano na rzeczywistych danych obu układów. W jednej scenie zachowaj zgodny układ poziomy i wysokościowy. Dodatek nie transformuje współrzędnych między układami.
 
 ## Aktualizacje i pomoc
 
