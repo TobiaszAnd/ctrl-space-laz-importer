@@ -7,7 +7,7 @@
 
 Import Polish Geoportal LAS and LAZ point clouds into Blender. Work with multiple tiles, show or hide point classes, and adjust how the cloud looks in the viewport and final render.
 
-**Test build · Public beta 2** · Blender 5.2 · Windows x64
+**Public beta 2.1** · Blender 5.2 · Windows x64
 
 Tobiasz Chwalibóg · Marcin Ciulkin
 

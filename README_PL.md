@@ -7,7 +7,7 @@
 
 Importuj chmury punktów LAS i LAZ z polskiego Geoportalu do Blendera. Łącz arkusze, włączaj i wyłączaj klasy punktów oraz ustawiaj wygląd chmury w widoku 3D i renderze.
 
-**Wersja testowa · beta publiczna 2** · Blender 5.2 · Windows x64
+**Beta publiczna 2.1** · Blender 5.2 · Windows x64
 
 Tobiasz Chwalibóg · Marcin Ciulkin
 

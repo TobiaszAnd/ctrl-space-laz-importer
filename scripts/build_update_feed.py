@@ -78,10 +78,9 @@ def write_site(output, entry):
     version = entry["version"] if entry else ""
     prerelease = re.search(r"-beta\.(\d+)(?:\.(\d+))?$", version)
     if prerelease:
-        test = " · testowa" if prerelease.group(2) else ""
-        test_en = " · test" if prerelease.group(2) else ""
-        badge_pl = f"Publiczna beta {prerelease.group(1)}{test}"
-        badge_en = f"Public beta {prerelease.group(1)}{test_en}"
+        series = prerelease.group(1) + (f".{prerelease.group(2)}" if prerelease.group(2) else "")
+        badge_pl = f"Beta publiczna {series}"
+        badge_en = f"Public beta {series}"
     else:
         badge_pl = "Wydanie" if entry else "Brak wydania"
         badge_en = "Release" if entry else "No release yet"
