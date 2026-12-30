@@ -7,13 +7,15 @@ maintainer = "Tobiasz Chwalibóg, Marcin Ciulkin (Ctrl+Space Architecture)"
 type = "add-on"
 blender_version_min = "5.2.0"
 license = ["SPDX:GPL-3.0-or-later"]
-platforms = ["windows-x64"]
+platforms = ["windows-x64", "linux-x64"]
 tags = ["Import-Export"]
 website = "https://tobiaszand.github.io/ctrl-space-laz-importer/"
 support = "https://github.com/TobiaszAnd/ctrl-space-laz-importer/issues"
 wheels = [
   "./wheels/laspy-2.7.0-py3-none-any.whl",
   "./wheels/lazrs-0.9.0-cp313-cp313-win_amd64.whl",
+  "./wheels/lazrs-0.9.0-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+  "./wheels/lazrs-0.9.0-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
 ]
 
 [permissions]
