@@ -98,6 +98,19 @@ class Tile:
                 inside = not inside
         return inside
 
+    def overlaps(self, bounds):
+        """Separating-axis test against a map rectangle; touching edges do not count."""
+        e,n,E,N = bounds
+        rectangle = ((e,n),(E,n),(E,N),(e,N))
+        axes = [(1,0),(0,1)]
+        axes.extend((ay-by,bx-ax) for (ax,ay),(bx,by) in zip(self.polygon,self.polygon[1:]+self.polygon[:1]))
+        for x,y in axes:
+            a = [px*x+py*y for px,py in self.polygon]
+            b = [px*x+py*y for px,py in rectangle]
+            if max(a)<=min(b) or max(b)<=min(a):
+                return False
+        return True
+
 def _feature_page(source, names, bounds, count, offset=0):
     e1,n1,e2,n2 = bounds
     root = xml(source.url,SERVICE="WFS",VERSION="2.0.0",REQUEST="GetFeature",

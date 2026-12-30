@@ -24,7 +24,7 @@ from .branding import (
 from .diagnostics import ImportFailure, SessionDiagnostics
 from .support_prompt import is_support_milestone, record_successful_import
 from .translations import TRANSLATIONS, polish_locale
-from . import update_ui, geoportal_ui
+from . import update_ui, geoportal_ui, lod
 from bpy.types import Operator, Panel, OperatorFileListElement
 from bpy.props import IntProperty, FloatProperty, BoolProperty, StringProperty, CollectionProperty, EnumProperty
 from bpy_extras.io_utils import ImportHelper
@@ -127,7 +127,7 @@ def available_memory():
             status.dwLength = ctypes.sizeof(status)
             if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
                 return int(status.ullAvailPhys)
-        else:
+        elif sys.platform.startswith('linux'):
             with open('/proc/meminfo', encoding='ascii') as f:
                 for line in f:
                     if line.startswith('MemAvailable:'):
@@ -198,105 +198,65 @@ def ensure_point_lighting(ng, mat):
     links.new(choice.outputs[0], setmat.inputs['Material'])
 
 
-def ensure_point_density(ng):
-    nodes, links = ng.nodes, ng.links
-    density = nodes.get('LAZ_DensityMode')
-    if density is not None:
-        return density
-    compare = nodes.get('LAZ_DiscardComparison')
-    lighting = nodes.get('LAZ_LightMode')
-    if ng.library or compare is None or lighting is None:
-        return None
-
-    viewport_links = lighting.inputs['Switch'].links
-    if not viewport_links:
-        return None
-    viewport = viewport_links[0].from_socket
-    previous = compare.inputs[1].default_value
-    density = nodes.new('GeometryNodeSwitch')
-    density.input_type = 'FLOAT'
-    density.name = 'LAZ_DensityMode'
-    density.label = 'Viewport / render density'
-    density.location = (-520, -680)
-    density.inputs['True'].default_value = previous
-    density.inputs['False'].default_value = previous
-    links.new(viewport, density.inputs['Switch'])
-    links.new(density.outputs[0], compare.inputs[1])
-    return density
-
-
 def point_nodes(mat, diameter=None):
-    name = 'LAZ_Points_GLOBAL_v16'
-    ng = bpy.data.node_groups.get(name)
+    ng = bpy.data.node_groups.get(lod.GROUP_NAME)
     if ng is not None:
-        ensure_point_lighting(ng, mat)
-        ensure_point_density(ng)
+        lod.lod_proxy.ensure_nodes(ng)
+        lod.measure_snap.ensure_nodes(ng)
+        lod.lod_debug.set_enabled(ng, lod.lod_debug.enabled())
         return ng
-    ng = bpy.data.node_groups.new(name, 'GeometryNodeTree')
+    ng = bpy.data.node_groups.new(lod.GROUP_NAME, 'GeometryNodeTree')
     ng.interface.new_socket(name='Geometry', in_out='INPUT', socket_type='NodeSocketGeometry')
+    ng.interface.new_socket(name=lod.HELPER_SOCKET, in_out='INPUT', socket_type='NodeSocketObject')
     ng.interface.new_socket(name='Geometry', in_out='OUTPUT', socket_type='NodeSocketGeometry')
     nodes, links = ng.nodes, ng.links
-    inp = nodes.new('NodeGroupInput'); inp.location = (-700, 0)
+    inp = nodes.new('NodeGroupInput'); inp.location = (-1120, 0)
     mesh_pts = nodes.new('GeometryNodeMeshToPoints'); mesh_pts.mode = 'VERTICES'
-    mesh_pts.location = (-490, 0)
-    mesh_pts.name = 'LAZ_MeshToPoints'
-    # Deterministyczny pseudolosowy wybor bez modyfikacji vertexow wejsciowych.
-    index = nodes.new('GeometryNodeInputIndex'); index.location = (-730, -220)
-    noise = nodes.new('ShaderNodeTexWhiteNoise'); noise.noise_dimensions = '1D'; noise.location = (-520, -230)
-    compare = nodes.new('ShaderNodeMath'); compare.operation = 'GREATER_THAN'; compare.location = (-290, -230)
-    compare.name = 'LAZ_DiscardComparison'
-    compare.inputs[1].default_value = 1.0
-    delete = nodes.new('GeometryNodeDeleteGeometry'); delete.domain = 'POINT'; delete.location = (-70, 0)
-    setmat = nodes.new('GeometryNodeSetMaterial'); setmat.location = (150, 0)
+    mesh_pts.name = 'LAZ_MeshToPoints'; mesh_pts.location = (70, 0)
+    setmat = nodes.new('GeometryNodeSetMaterial'); setmat.location = (300, 0)
     setmat.inputs['Material'].default_value = mat
-    out = nodes.new('NodeGroupOutput'); out.location = (365, 0)
+    out = nodes.new('NodeGroupOutput'); out.location = (520, 0)
     links.new(inp.outputs['Geometry'], mesh_pts.inputs['Mesh'])
-    links.new(index.outputs['Index'], noise.inputs['W'])
-    links.new(noise.outputs['Value'], compare.inputs[0])
-    links.new(compare.outputs[0], delete.inputs['Selection'])
-    links.new(mesh_pts.outputs['Points'], delete.inputs['Geometry'])
-    links.new(delete.outputs['Geometry'], setmat.inputs['Geometry'])
+    links.new(mesh_pts.outputs['Points'], setmat.inputs['Geometry'])
     links.new(setmat.outputs['Geometry'], out.inputs['Geometry'])
+    lod.add_selection(ng, inp, mesh_pts)
+    lod.lod_proxy.ensure_nodes(ng)
     ensure_point_lighting(ng, mat)
-    ensure_point_density(ng)
+    lod.measure_snap.ensure_nodes(ng)
+    lod.lod_debug.set_enabled(ng, lod.lod_debug.enabled())
+    old = bpy.data.node_groups.get('LAZ_Points_GLOBAL_v16')
+    if old and old.nodes.get('LAZ_LightMode'):
+        for mode in ('True', 'False'):
+            ng.nodes['LAZ_LightMode'].inputs[mode].default_value = old.nodes['LAZ_LightMode'].inputs[mode].default_value
     return ng
 
 
 def apply_global_controls(scene):
-    # Ujednolic rowniez siatki zaimportowane w poprzednich wersjach dodatku.
-    # Wlasciwe meshe, vertexy i Col pozostaja bez zmian.
-    common_mat = None
+    # Upgrade legacy imported meshes without replacing their vertices or colors.
     common_ng = None
-    for obj in bpy.data.objects:
+    for obj in list(scene.objects):
         if obj.type != 'MESH' or 'source_laz' not in obj or 'classification' not in obj:
             continue
-        if obj.get('laz_global_controls_v16', False):
+        if obj.library or obj.data.library:
             continue
-        if common_mat is None:
-            common_mat = material()
-            common_ng = point_nodes(common_mat)
+        if common_ng is None:
+            common_ng = point_nodes(material())
         for mod in obj.modifiers:
-            if mod.type == 'NODES' and mod.node_group is not common_ng:
-                if mod.node_group is None or mod.node_group.name.startswith('LAZ_Points_'):
+            if mod.type == 'NODES' and (mod.node_group is None or mod.node_group.name.startswith('LAZ_Points_')):
+                if mod.node_group != common_ng:
                     mod.node_group = common_ng
+                lod.ensure_cells(scene, obj, mod)
+                break
         cid = int(obj.get('classification', -1))
         for col in obj.users_collection:
             if col.get('laz_class_id', None) is None and col.name.startswith('%03d_' % cid):
                 col['laz_class_id'] = cid
-        obj['laz_global_controls_v16'] = True
-    ng = bpy.data.node_groups.get('LAZ_Points_GLOBAL_v16')
-    if ng is not None:
-        nodes = ng.nodes
-        pts = nodes.get('LAZ_MeshToPoints')
-        if pts is not None:
-            pts.inputs['Radius'].default_value = scene.laz_point_diameter / 2.0
-        if nodes.get('LAZ_LightMode') is None and not ng.library:
-            ensure_point_lighting(ng, material())
-        density = ensure_point_density(ng)
-        if density is not None and not ng.library:
-            density.inputs['True'].default_value = scene.laz_display_percent / 100.0
-            render_percent = scene.laz_render_percent
-            density.inputs['False'].default_value = render_percent / 100.0 if render_percent else -1.0
+    if common_ng is not None and not lod.rendering() and not scene.render.use_lock_interface:
+        # Blender must lock the interface before starting its render worker.
+        scene.render.use_lock_interface = True
+    ng = bpy.data.node_groups.get(lod.GROUP_NAME)
+    if ng is not None and not ng.library:
+        ng.nodes['LAZ_BaseRadius'].inputs[0].default_value = scene.laz_point_diameter / 2.0
     mat = bpy.data.materials.get('LAZ_Col')
     materials = [mat]
     if ng is not None:
@@ -322,6 +282,7 @@ def apply_global_controls(scene):
         show = getattr(scene, prop, True) if cid <= 31 else scene.laz_show_other
         coll.hide_viewport = not show
         coll.hide_render = not show
+    lod.refresh(scene)
 
 
 # Odroczona aktualizacja uruchamiana w glownym watku Blendera.
@@ -331,6 +292,8 @@ _LAZ_TIMER_INTERVAL = 0.12
 
 
 def laz_update_timer():
+    if lod.rendering():
+        return 0.25
     try:
         now = time.monotonic()
         waiting = False
@@ -441,20 +404,67 @@ def migrate_laz_collections():
 
 def upgrade_laz_data():
     migrate_laz_collections()
-    ng = bpy.data.node_groups.get('LAZ_Points_GLOBAL_v16')
-    if ng is not None and not ng.library:
-        if ng.nodes.get('LAZ_DensityMode') is None:
-            for scene in bpy.data.scenes:
-                if not scene.library and 'laz_render_percent' not in scene:
-                    scene['laz_render_percent'] = scene.laz_display_percent
-        if ng.nodes.get('LAZ_LightMode') is None:
-            ensure_point_lighting(ng, material())
-        ensure_point_density(ng)
+    for scene in bpy.data.scenes:
+        if not scene.library:
+            apply_global_controls(scene)
+
+
+@persistent
+def laz_before_load(_filepath):
+    lod.cancel_jobs("load")
+    lod.lod_debug.set_view_shading(False)
+
+
+@persistent
+def laz_before_undo(_scene):
+    lod.cancel_jobs("undo/redo pre")
+
+
+@persistent
+def laz_after_undo(_scene):
+    lod.reset(keep_points=True)
+    lod.lod_debug.set_enabled(bpy.data.node_groups.get(lod.GROUP_NAME), lod.lod_debug.enabled())
+
+
+@persistent
+def laz_graph_post(scene, depsgraph):
+    lod.lod_trace.graph_post(scene, depsgraph)
 
 
 @persistent
 def migrate_laz_on_load(_filepath):
+    lod.reset()
     upgrade_laz_data()
+    if lod.lod_debug.enabled():
+        lod.lod_debug.set_view_shading(True)
+
+
+@persistent
+def laz_debug_before_save(_filepath):
+    if lod.lod_debug.enabled():
+        lod.lod_debug.set_view_shading(False)
+
+
+@persistent
+def laz_debug_after_save(_filepath):
+    if lod.lod_debug.enabled():
+        lod.lod_debug.set_view_shading(True)
+
+
+@persistent
+def laz_render_begin(scene):
+    if lod.render_begin(scene):
+        apply_pending_render_controls(scene)
+
+
+@persistent
+def laz_render_end(scene):
+    lod.render_end(scene)
+
+
+@persistent
+def laz_render_frame(scene, depsgraph=None):
+    lod.frame_changed(scene, depsgraph)
 
 
 def clean_collection(coll):
@@ -462,6 +472,7 @@ def clean_collection(coll):
         return
     for obj in list(coll.all_objects):
         mesh = obj.data if obj.type == 'MESH' else None
+        lod.remove_cells(obj)
         bpy.data.objects.remove(obj, do_unlink=True)
         if mesh and mesh.users == 0:
             bpy.data.meshes.remove(mesh)
@@ -731,13 +742,13 @@ class LAZ_OT_import(Operator, ImportHelper):
                     cc.objects.link(obj)
                     obj['source_laz'] = str(path)
                     obj['classification'] = cid
-                    obj['laz_global_controls_v16'] = True
                     obj['point_count'] = n
                     obj['geodetic_origin_x'] = origin[0]
                     obj['geodetic_origin_y'] = origin[1]
                     obj['geodetic_origin_z'] = origin[2]
                     mod = obj.modifiers.new('LAZ - punkty %.3fm' % self.diameter, 'NODES')
                     mod.node_group = ng
+                    lod.ensure_cells(scene, obj, mod)
                     total += n
                     log('CREATE done class=%d n=%d total=%d RAM=%s elapsed=%.1fs',
                         cid, n, total, available_memory(), time.perf_counter()-started)
@@ -815,10 +826,21 @@ class LAZ_PT_main_v22(Panel):
         try:
             scene = context.scene
             display = layout.box()
-            display.label(text='Point display and shading', icon='SHADING_RENDERED')
-            display.prop(scene, 'laz_display_percent', text='Viewport [%]', slider=True)
-            display.prop(scene, 'laz_render_percent', text='Render [%]', slider=True)
-            ng = bpy.data.node_groups.get('LAZ_Points_GLOBAL_v16')
+            display.label(text='Point display and LOD', icon='SHADING_RENDERED')
+            display.prop(scene, 'laz_lod_enabled', text='Level of detail (LOD)')
+            if scene.laz_lod_enabled:
+                display.prop(scene, 'laz_lod_budget', text='Point budget [M]', slider=True)
+                display.prop(scene, 'laz_lod_auto', text='Match this computer')
+                display.prop(scene, 'laz_lod_distance', text='Full quality [m]', slider=True)
+                display.prop(scene, 'laz_lod_strength', text='LOD point scaling', slider=True)
+                display.prop(context.window_manager, 'laz_lod_debug', text='LOD debug colors')
+                if context.window_manager.laz_lod_debug:
+                    display.label(text='Green 100% · Yellow 12.5%')
+                    display.label(text='Red 1.6% or less')
+            else:
+                display.prop(scene, 'laz_display_percent', text='Viewport [%]', slider=True)
+                display.prop(scene, 'laz_render_percent', text='Render [%]', slider=True)
+            ng = bpy.data.node_groups.get(lod.GROUP_NAME)
             lighting = ng.nodes.get('LAZ_LightMode') if ng is not None else None
             if lighting is None:
                 display.label(text='Shading controls appear after import')
@@ -993,12 +1015,30 @@ _CLASSES = (
 def menu_func(self, context):
     self.layout.operator(LAZ_OT_import.bl_idname, text=LAZ_OT_import.bl_label)
 
+
+def on_lod_debug_change(self, context):
+    lod.set_debug_colors(self.laz_lod_debug)
+
+
 def ensure_scene_properties():
+    if not hasattr(bpy.types.WindowManager, 'laz_lod_debug'):
+        bpy.types.WindowManager.laz_lod_debug = BoolProperty(
+            name='LOD debug colors', default=False, options={'SKIP_SAVE'},
+            description='Developer view of retained point density in the viewport and render. Green is LOD0, yellow is one eighth, red is one sixty-fourth or less',
+            update=on_lod_debug_change)
     bpy.types.Scene.laz_refresh_mode = EnumProperty(
         name='Refresh',
         items=[('DELAY', 'Delayed (0.4 s)', 'Update once after the last change'),
                ('MANUAL', 'Manual', 'Changes take effect when you click Apply')],
         default='DELAY', update=on_refresh_mode_change)
+    bpy.types.Scene.laz_lod_enabled = BoolProperty(
+        name='Level of detail (LOD)', default=True,
+        description='Show fewer points in distant places for smoother work. When off, every point is displayed, limited only by the percentages below',
+        update=on_global_change)
+    bpy.types.Scene.laz_lod_auto = BoolProperty(
+        name='Match this computer', default=True,
+        description='Lower the viewport point budget when moving the view is not smooth, and raise it again when it is. Renders always use the full budget',
+        update=on_global_change)
     bpy.types.Scene.laz_display_percent = FloatProperty(
         name='Points in the 3D viewport [%]', default=100.0, min=1.0, max=100.0,
         description='Changes point display without removing any data', update=on_global_change)
@@ -1007,6 +1047,18 @@ def ensure_scene_properties():
         description='0% hides the cloud in the render and keeps the full cloud in the scene',
         get=lambda scene: scene.get('laz_render_percent', 100.0),
         set=lambda scene, value: scene.__setitem__('laz_render_percent', value),
+        update=on_global_change)
+    bpy.types.Scene.laz_lod_budget = FloatProperty(
+        name='Point budget [M]', default=5.0, min=0.01, max=200.0, soft_max=20.0, precision=2,
+        description='Maximum millions of visible points shared by all LAZ clouds in the viewport or render; this limit also applies inside the full-quality distance',
+        update=on_global_change)
+    bpy.types.Scene.laz_lod_distance = FloatProperty(
+        name='Full quality [m]', default=150.0, min=1.0, max=100000.0, soft_max=1500.0, precision=0,
+        description='Distance from the viewport or render camera within which the original point density is preserved if the point budget permits',
+        update=on_global_change)
+    bpy.types.Scene.laz_lod_strength = FloatProperty(
+        name='LOD point scaling', default=0.35, min=0.0, max=1.0, precision=2,
+        description='How much reduced LOD density enlarges points: 0 keeps the base diameter, 1 gives full coverage compensation',
         update=on_global_change)
     bpy.types.Scene.laz_point_diameter = FloatProperty(
         name='Point diameter [m]', default=0.2, min=0.005, max=1.5, precision=3,
@@ -1037,12 +1089,28 @@ def register():
         bpy.utils.register_class(cls)
     bpy.types.TOPBAR_MT_file_import.append(menu_func)
     bpy.app.handlers.load_post.append(migrate_laz_on_load)
-    bpy.app.handlers.render_pre.append(apply_pending_render_controls)
+    bpy.app.handlers.load_pre.append(laz_before_load)
+    bpy.app.handlers.save_pre.append(laz_debug_before_save)
+    bpy.app.handlers.save_post.append(laz_debug_after_save)
+    if hasattr(bpy.app.handlers, 'save_post_fail'):
+        bpy.app.handlers.save_post_fail.append(laz_debug_after_save)
+    bpy.app.handlers.undo_pre.append(laz_before_undo)
+    bpy.app.handlers.redo_pre.append(laz_before_undo)
+    bpy.app.handlers.undo_post.append(laz_after_undo)
+    bpy.app.handlers.redo_post.append(laz_after_undo)
+    bpy.app.handlers.depsgraph_update_post.append(laz_graph_post)
+    bpy.app.handlers.render_pre.append(laz_render_begin)
+    bpy.app.handlers.render_complete.append(laz_render_end)
+    bpy.app.handlers.render_cancel.append(laz_render_end)
+    bpy.app.handlers.frame_change_post.append(laz_render_frame)
+    bpy.app.timers.register(lod.timer, first_interval=0.25, persistent=True)
     bpy.app.timers.register(upgrade_laz_data)
+    lod.start_tracking()
+    lod.measure_snap.register()
     geoportal_ui.register(USER_DIR)
     update_ui.configure(USER_DIR)
     _diagnostics.record('Extension enabled')
-    log('REGISTER plugin version=%s Blender=%s session=%s panel=%s props=%s', RELEASE, bpy.app.version_string, SESSION_ID, LAZ_PT_main_v22.bl_idname, [x for x in ('laz_display_percent','laz_render_percent','laz_point_diameter','laz_brightness','laz_contrast','laz_saturation') if hasattr(bpy.types.Scene,x)])
+    log('REGISTER plugin version=%s Blender=%s session=%s panel=%s props=%s', RELEASE, bpy.app.version_string, SESSION_ID, LAZ_PT_main_v22.bl_idname, [x for x in ('laz_lod_budget','laz_lod_distance','laz_lod_strength','laz_point_diameter','laz_brightness','laz_contrast','laz_saturation') if hasattr(bpy.types.Scene,x)])
 
 def unregister():
     global _brand_icons, _support_prompt_count
@@ -1054,7 +1122,27 @@ def unregister():
         bpy.utils.previews.remove(_brand_icons)
         _brand_icons = None
     bpy.app.handlers.load_post.remove(migrate_laz_on_load)
-    bpy.app.handlers.render_pre.remove(apply_pending_render_controls)
+    bpy.app.handlers.load_pre.remove(laz_before_load)
+    bpy.app.handlers.save_pre.remove(laz_debug_before_save)
+    bpy.app.handlers.save_post.remove(laz_debug_after_save)
+    if hasattr(bpy.app.handlers, 'save_post_fail'):
+        bpy.app.handlers.save_post_fail.remove(laz_debug_after_save)
+    bpy.app.handlers.undo_pre.remove(laz_before_undo)
+    bpy.app.handlers.redo_pre.remove(laz_before_undo)
+    bpy.app.handlers.undo_post.remove(laz_after_undo)
+    bpy.app.handlers.redo_post.remove(laz_after_undo)
+    bpy.app.handlers.depsgraph_update_post.remove(laz_graph_post)
+    bpy.app.handlers.render_pre.remove(laz_render_begin)
+    bpy.app.handlers.render_complete.remove(laz_render_end)
+    bpy.app.handlers.render_cancel.remove(laz_render_end)
+    bpy.app.handlers.frame_change_post.remove(laz_render_frame)
+    if bpy.app.timers.is_registered(lod.timer):
+        bpy.app.timers.unregister(lod.timer)
+    lod.lod_debug.set_view_shading(False)
+    lod.lod_debug.set_enabled(bpy.data.node_groups.get(lod.GROUP_NAME), False)
+    lod.stop_tracking()
+    lod.measure_snap.shutdown()
+    lod.reset()
     if bpy.app.timers.is_registered(upgrade_laz_data):
         bpy.app.timers.unregister(upgrade_laz_data)
     _LAZ_PENDING.clear()
@@ -1065,11 +1153,13 @@ def unregister():
     bpy.types.TOPBAR_MT_file_import.remove(menu_func)
     for cls in reversed(_CLASSES):
         bpy.utils.unregister_class(cls)
-    for name in ['laz_refresh_mode', 'laz_display_percent','laz_render_percent','laz_point_diameter','laz_brightness',
+    for name in ['laz_refresh_mode', 'laz_lod_enabled', 'laz_lod_auto', 'laz_display_percent', 'laz_render_percent', 'laz_lod_budget','laz_lod_distance','laz_lod_strength','laz_point_diameter','laz_brightness',
                  'laz_contrast','laz_saturation','laz_show_other'] + [
                  'laz_class_%02d' % i for i in range(32)]:
         if hasattr(bpy.types.Scene, name):
             delattr(bpy.types.Scene, name)
+    if hasattr(bpy.types.WindowManager, 'laz_lod_debug'):
+        del bpy.types.WindowManager.laz_lod_debug
     for handler in _logger.handlers[:]:
         _logger.removeHandler(handler)
         handler.close()

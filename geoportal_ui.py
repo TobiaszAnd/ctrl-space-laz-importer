@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Interactive map in the existing 3D viewport with a native sidebar."""
 import math
+import re
+import tempfile
 from collections import deque
 import threading
 import time
@@ -13,12 +15,15 @@ from mathutils import Matrix, Vector
 from mathutils.geometry import tessellate_polygon
 from bpy.app.handlers import persistent
 from bpy.props import BoolProperty, EnumProperty, StringProperty, IntProperty
+from . import geoportal_clip as clipping
 from . import geoportal_service as service
 from .translations import polish_locale
+from .update_service import read_preferences, write_preferences
 
 _active = None
 _cache = None
-_previous_view = None
+_settings = {}
+DEFAULT_VIEW = ((500000, 480000), 1000)
 _year_items = {}
 _download_job = None
 _download_notice = ""
@@ -33,6 +38,59 @@ def tr(pl,en):
 
 def status_text(value):
     return tr(*value) if isinstance(value,tuple) else value
+
+def save_settings(**changes):
+    _settings.update(changes)
+    try:
+        write_preferences(_cache/'settings.json',_settings)
+    except OSError as exc:
+        print('Geoportal settings:',exc)
+
+
+def saved_view():
+    try:
+        e,n,scale = map(float,_settings['view'])
+    except (KeyError,TypeError,ValueError):
+        return DEFAULT_VIEW
+    return ((e,n),scale) if all(map(math.isfinite,(e,n,scale))) and scale>0 else DEFAULT_VIEW
+
+
+def cloud_folder():
+    chosen = _settings.get('folder')
+    return Path(chosen) if chosen and isinstance(chosen,str) else _cache/'clouds'
+
+
+def cached_cloud_names():
+    try:
+        return {p.name for p in cloud_folder().glob('*.la[sz]')}
+    except OSError:
+        return set()
+
+
+def get_folder(_wm):
+    chosen = _settings.get('folder')
+    return chosen if isinstance(chosen,str) else ''
+
+
+def set_folder(_wm,value):
+    if value.strip():
+        path = Path(bpy.path.abspath(value.strip())).expanduser()
+        if not path.is_absolute():
+            return
+        value = str(path)
+    save_settings(folder=value.strip())
+    if _active:
+        _active.cached_names = cached_cloud_names()
+        _active.sizes.clear()
+
+
+def mode_changed(_wm,_context):
+    if _active and not _download_job:
+        _active.selected.clear()
+        _active.clip = None
+        _active.clip_pending = False
+        _active.status = _active.select_hint()
+
 
 def address_changed(wm, context):
     if _active and wm.laz_map_address.strip():
@@ -104,15 +162,21 @@ def stroke_triangles(points,width,closed=False):
     return vertices
 
 
+class EmptyClip(Exception):
+    """None of the tiles has points inside the selected area."""
+
+
 class DownloadJob:
     """A download belongs to its target scene, not to the map operator."""
-    def __init__(self, context, tiles, scale, sizes):
+    def __init__(self, context, tiles, scale, sizes, clip=None):
         self.scene_uid = context.scene.session_uid
         self.window_id = context.window.as_pointer()
         self.area_id = context.area.as_pointer()
         self.tiles = tuple(tiles)
         self.scale = scale
-        self.folder = _cache/'clouds'
+        self.clip = clip
+        self.keep_full = bool(_settings.get('keep_full'))
+        self.folder = cloud_folder()
         self.cancel = threading.Event()
         self.lock = threading.Lock()
         self.sizes = [sizes.get(tile.id) for tile in tiles]
@@ -210,13 +274,38 @@ class DownloadJob:
             self.status = (f'Pobieranie {i+1}/{len(self.tiles)}',f'Downloading {i+1}/{len(self.tiles)}')
             def progress(count,total):
                 self.update_progress(i,count,total)
-            paths.append(service.download(tile,self.folder,self.cancel,progress,size_hint=size_hint))
+            path = self.fetch(tile,i,progress,size_hint)
+            if path:
+                paths.append(path)
             with self.lock:
                 self.sizes[i] = self.counts[i]
                 self.finished = i+1
         if self.cancel.is_set():
             raise InterruptedError()
+        if not paths:
+            raise EmptyClip()
         return paths
+
+    def fetch(self,tile,index,progress,size_hint):
+        if not self.clip:
+            return service.download(tile,self.folder,self.cancel,progress,size_hint=size_hint)
+        target = self.folder/clipping.clip_name(tile.path_name,self.clip)
+        if target.exists():
+            return target
+        # Geoportal files have no spatial index, so the server cannot send only
+        # the points in the area. Fetch the tile, crop it and drop the original.
+        had_full = (self.folder/tile.path_name).exists()
+        full = service.download(tile,self.folder,self.cancel,progress,size_hint=size_hint)
+        try:
+            number = f'{index+1}/{len(self.tiles)}'
+            self.status = ('Przycinanie '+number,'Cropping '+number)
+            return target if clipping.clip_file(full,target,self.clip,tile.crs,self.cancel) else None
+        finally:
+            if not had_full and not self.keep_full:
+                try:
+                    full.unlink(missing_ok=True)
+                except OSError as exc:
+                    print('Geoportal: whole tile not removed:',exc)
 
 
 def format_speed(speed):
@@ -241,7 +330,7 @@ def complete_job(message):
     _download_job = None
     _download_notice = message
     if _active:
-        _active.cached_names = {p.name for p in (_cache/'clouds').glob('*.la[sz]')}
+        _active.cached_names = cached_cloud_names()
         _active.area.tag_redraw()
     redraw_viewports()
 
@@ -261,6 +350,9 @@ def download_timer():
             raise InterruptedError()
     except InterruptedError:
         complete_job(('Pobieranie anulowane','Download cancelled'))
+        return None
+    except EmptyClip:
+        complete_job(('Brak punktów w wycinku','No points in the selected area'))
         return None
     except Exception as exc:
         print('Geoportal download:',exc)
@@ -298,9 +390,12 @@ def download_timer():
                 geoportal_height_crs=job.tiles[0].height_crs)
         if 'FINISHED' not in result:
             raise RuntimeError('LAZ importer cancelled')
-        centers = [tile.center for tile in job.tiles]
-        target_scene['laz_map_center'] = [sum(p[i] for p in centers)/len(centers) for i in (0,1)]
-        target_scene['laz_map_scale'] = min(10,max(1,job.scale))
+        centers = [job.clip[:2],job.clip[2:]] if job.clip else [tile.center for tile in job.tiles]
+        center = [sum(p[i] for p in centers)/len(centers) for i in (0,1)]
+        scale = min(10,max(.35,job.scale))
+        target_scene['laz_map_center'] = target_scene['laz_import_center'] = center
+        target_scene['laz_map_scale'] = scale
+        save_settings(view=[*center,scale])
         complete_job(('Import zakończony','Import complete'))
     except Exception as exc:
         print('Geoportal import:',exc)
@@ -308,10 +403,10 @@ def download_timer():
     return None
 
 
-def start_download(context, tiles, scale, sizes):
+def start_download(context, tiles, scale, sizes, clip=None):
     global _download_job, _download_notice
     _download_notice = ''
-    _download_job = DownloadJob(context,tiles,scale,sizes)
+    _download_job = DownloadJob(context,tiles,scale,sizes,clip)
     if not bpy.app.timers.is_registered(download_timer):
         bpy.app.timers.register(download_timer,first_interval=.1)
 
@@ -359,7 +454,7 @@ class LAZ_OT_open_cloud_folder(bpy.types.Operator):
     bl_description = 'Open the local folder containing LAZ files downloaded from Geoportal'
 
     def execute(self, context):
-        folder = _cache/'clouds'
+        folder = cloud_folder()
         try:
             folder.mkdir(parents=True,exist_ok=True)
             return bpy.ops.wm.path_open(filepath=str(folder))
@@ -368,12 +463,21 @@ class LAZ_OT_open_cloud_folder(bpy.types.Operator):
             return {'CANCELLED'}
 
 
+def draw_folder(layout, context):
+    row = layout.row()
+    row.enabled = _download_job is None
+    row.prop(context.window_manager,'laz_map_folder',text=tr('Zapis','Save to'),
+             placeholder=tr('Folder domyślny','Default folder'))
+
+
 def draw_panel(layout, context):
     s = _active
     if not s or context.area.as_pointer() != s.area_id:
         row = layout.row(align=True)
-        row.operator('laz.geoportal', text=tr('Pobierz z Geoportalu','Get from Geoportal'), icon='WORLD')
+        row.operator('laz.geoportal', text=tr('Wróć do mapy Geoportalu','Back to Geoportal map') if 'laz_map_center' in context.scene
+                     else tr('Pobierz z Geoportalu','Get from Geoportal'), icon='WORLD')
         row.operator('laz.open_cloud_folder',text='',icon='FILE_FOLDER')
+        draw_folder(layout,context)
         if _download_job or _download_notice:
             draw_download(layout)
         return False
@@ -389,6 +493,8 @@ def draw_panel(layout, context):
         op = layout.operator('laz.map_action', text=result[0][:70], icon='PINNED')
         op.action='RESULT'
         op.index=i
+    if 'laz_import_center' in context.scene:
+        layout.operator('laz.map_action',text=tr('Pokaż ostatni import','Show last import'),icon='RECOVER_LAST').action='LAST'
     layout.prop(wm,'laz_map_ortho', text=tr('Ortofotomapa','Aerial imagery'), toggle=True)
     box = layout.box()
     box.label(text=tr('Wybór skanu','Scan selection'))
@@ -420,10 +526,18 @@ def draw_panel(layout, context):
             box.label(text=tr(pl,en))
     box = layout.box()
     selected = list(s.selected.values())
-    box.label(text=tr('Zaznaczone','Selected') + f' ({len(selected)})', icon='RESTRICT_SELECT_OFF')
+    row = box.row(align=True)
+    row.enabled = _download_job is None
+    row.prop_enum(wm,'laz_map_mode','TILES',text=tr('Całe arkusze','Whole tiles'))
+    row.prop_enum(wm,'laz_map_mode','AREA',text=tr('Wycinek','Area'))
+    box.label(text=tr('Zaznaczone arkusze','Selected tiles') + f' ({len(selected)})', icon='RESTRICT_SELECT_OFF')
+    if s.clip:
+        width,height = s.clip[2]-s.clip[0],s.clip[3]-s.clip[1]
+        box.label(text=tr('Wycinek: ','Area: ')+f'{width:.0f} × {height:.0f} m',icon='SELECT_SET')
     if selected:
-        points = sum(t.area*t.density for t in selected)
-        box.label(text=f'{sum(t.area for t in selected)/1e6:.2f} km²  ·  ~{points/1e6:.1f} '+tr('mln (nom.)','M (nom.)'))
+        area = width*height if s.clip else sum(t.area for t in selected)
+        points = area*max(t.density for t in selected) if s.clip else sum(t.area*t.density for t in selected)
+        box.label(text=f'{area/1e6:.2f} km²  ·  ~{points/1e6:.1f} '+tr('mln (nom.)','M (nom.)'))
         sizes=[s.sizes.get(t.id) for t in selected]
         if all(isinstance(v,int) for v in sizes):
             box.label(text=tr('Do pobrania: ','Download: ')+f'{sum(sizes)/1e6:.0f} MB')
@@ -436,19 +550,30 @@ def draw_panel(layout, context):
         box.label(text=years + (' · '+f'{next(iter(densities)):g} {unit}' if len(densities)==1 else ''))
         heights = sorted({t.height_crs for t in selected})
         box.label(text=' · '.join(heights))
+        if s.clip:
+            if s.clip_partial:
+                box.label(text=tr('Skany nie pokrywają całego wycinka','Scans cover only part of the area'),icon='INFO')
+            box.label(text=tr('Arkusze zostaną pobrane i przycięte','Tiles are downloaded, then cropped'))
+            row = box.row()
+            row.enabled = _download_job is None
+            row.prop(wm,'laz_map_keep_full',text=tr('Zachowaj też całe arkusze','Keep whole tiles too'))
+        if any(s.has_crop(t) for t in selected):
+            box.label(text=tr('Fragment tych arkuszy jest już w scenie','Part of these tiles is already in the scene'),icon='INFO')
         if points > 30e6:
             box.label(text=tr('Duża chmura — sprawdź RAM','Large cloud — check RAM'), icon='ERROR')
         if len({t.year for t in selected}) > 1:
             box.prop(wm,'laz_map_mix', text=tr('Łącz różne roczniki','Mix scan years'))
+    if selected or s.clip:
         row = box.row(align=True)
         row.operator('laz.map_action', text=tr('Wyczyść','Clear'), icon='X').action='CLEAR'
         row.operator('laz.map_action', text=tr('Pokaż','Frame'), icon='ZOOM_SELECTED').action='FRAME'
+    draw_folder(box,context)
     if _download_job:
         draw_download(box,in_map=True)
     else:
         if _download_notice:
             box.label(text=status_text(_download_notice),icon='INFO')
-        if s.status and not (selected and status_text(s.status) == tr('Zaznacz arkusze na mapie','Select tiles on the map')):
+        if s.status and not (selected and s.status == s.select_hint()):
             box.label(text=status_text(s.status), icon='INFO')
         reason = s.block_reason(context)
         if reason and selected:
@@ -495,21 +620,36 @@ class LAZ_OT_map_action(bpy.types.Operator):
         elif self.action == 'REFRESH':
             if (not s.layer_names or s.layer_errors) and not s.layer_future:
                 s.layer_future = service.POOL.submit(service.layers)
+            if s.clip and not _download_job:
+                s.selected.clear()
+                s.clip_pending = True
             s.schedule()
         elif self.action == 'CLEAR' and not _download_job:
-            s.selected.clear()
-        elif self.action == 'FRAME' and s.selected:
-            vertices = [p for t in s.selected.values() for p in t.polygon]
+            s.clear_selection()
+        elif self.action == 'LAST' and 'laz_import_center' in context.scene:
+            s.center = tuple(context.scene['laz_import_center'])
+            s.scale = min(s.scale,5)
+            s.schedule()
+        elif self.action == 'FRAME' and (s.selected or s.clip):
+            vertices = [s.clip[:2],s.clip[2:]] if s.clip else [p for t in s.selected.values() for p in t.polygon]
             e,n = zip(*vertices)
             s.center = ((min(e)+max(e))/2,(min(n)+max(n))/2)
-            s.scale = max(1, max((max(e)-min(e))/max(1,s.width), (max(n)-min(n))/max(1,s.height))*1.25)
+            s.scale = max(.35, max((max(e)-min(e))/max(1,s.width), (max(n)-min(n))/max(1,s.height))*1.25)
             s.schedule()
         elif self.action == 'IMPORT':
             reason = s.block_reason(context)
             if reason:
                 self.report({'WARNING'}, reason)
                 return {'CANCELLED'}
-            start_download(context,list(s.selected.values()),s.scale,s.sizes)
+            folder = cloud_folder()
+            try:
+                folder.mkdir(parents=True,exist_ok=True)
+                with tempfile.TemporaryFile(dir=folder):
+                    pass
+            except OSError:
+                self.report({'ERROR'}, tr('Nie można zapisać w folderze: ','Cannot write to folder: ')+str(folder))
+                return {'CANCELLED'}
+            start_download(context,list(s.selected.values()),s.scale,s.sizes,s.clip)
         context.area.tag_redraw()
         return {'FINISHED'}
 
@@ -539,15 +679,20 @@ class LAZ_OT_geoportal(bpy.types.Operator):
         for name in self.space_flags:
             setattr(self.space,name,name=='show_region_ui')
         _active = self
-        self.center, self.scale = _previous_view or ((500000, 480000), 1000)
+        self.center, self.scale = saved_view()
         continuing_download = _download_job and _download_job.scene_uid==context.scene.session_uid
-        if 'laz_map_center' in context.scene and not continuing_download:
+        if 'laz_map_center' in context.scene:
             self.center = tuple(context.scene['laz_map_center'])
             self.scale = context.scene.get('laz_map_scale', 5)
         self.width = self.height = 1
         self.tiles, self.visible, self.results = [], [], []
         self.years = set()
         self.selected = {tile.id:tile for tile in _download_job.tiles} if continuing_download else {}
+        # The area is kept in map coordinates (PL-1992), so it survives pan and zoom.
+        self.clip = _download_job.clip if continuing_download else None
+        self.clip_pending = self.clip_partial = self.catalogue_failed = False
+        if continuing_download:
+            context.window_manager.laz_map_mode = 'AREA' if self.clip else 'TILES'
         self.sizes = {}
         self.size_futures = {}
         self.hover = None
@@ -568,8 +713,10 @@ class LAZ_OT_geoportal(bpy.types.Operator):
         self.tile_futures = []
         self.filters = None
         self.ortho = context.window_manager.laz_map_ortho
-        self.installed_paths = {str(c.get('source_laz','')) for c in context.scene.collection.children_recursive}
-        self.cached_names = {p.name for p in (_cache/'clouds').glob('*.la[sz]')}
+        # Compare names: they contain a hash of the URL, and the folder can change.
+        self.installed_names = {re.split(r'[\\/]',str(c.get('source_laz','')))[-1]
+                                for c in context.scene.collection.children_recursive}
+        self.cached_names = cached_cloud_names()
         self.scene_crs = context.scene.get('laz_geoportal_crs','')
         self.scene_height_crs = context.scene.get('laz_geoportal_height_crs',service.EVRF if self.scene_crs else '')
         self.unknown_crs = 'laz_global_origin_x' in context.scene and not self.scene_crs
@@ -614,6 +761,53 @@ class LAZ_OT_geoportal(bpy.types.Operator):
         self.scale = max(1.5, 5500/max(1,self.width))
         self.results = []
         self.schedule()
+
+    def select_hint(self):
+        if self.wm.laz_map_mode=='AREA':
+            return ('Narysuj prostokąt na mapie','Draw a rectangle on the map')
+        return ('Zaznacz arkusze na mapie','Select tiles on the map')
+
+    def clear_selection(self):
+        self.selected.clear()
+        self.clip = None
+        self.clip_pending = False
+
+    def select_area(self,wm):
+        """Choose one consistent survey (year and CRS) that best covers the area."""
+        self.selected.clear()
+        self.clip_partial = False
+        # Complete coverage comes first, then the latest year. The latest year is
+        # looked up in the area, because the view can contain newer scans elsewhere.
+        pool = self.quality_tiles(wm) if wm.laz_map_year=='AUTO' else self.filtered(wm)
+        surveys = {}
+        for tile in pool:
+            if (tile.overlaps(self.clip) and tile.height_crs in (service.EVRF,service.KRON)
+                    and (tile.crs=='PL-1992' or tile.crs.startswith('PL-2000:S'))
+                    and (not self.scene_crs or tile.crs==self.scene_crs)
+                    and (not self.scene_height_crs or tile.height_crs==self.scene_height_crs)):
+                surveys.setdefault((tile.year,tile.crs,tile.height_crs),[]).append(tile)
+        e,n,E,N = self.clip
+        samples = {(e+(E-e)*(i+.5)/12,n+(N-n)*(j+.5)/12) for i in range(12) for j in range(12)}
+        def rank(tiles):
+            covered = sum(any(t.contains(p) for t in tiles) for p in samples)
+            density,year = max(t.density for t in tiles),tiles[0].year
+            order = (density,year) if wm.laz_map_highest and wm.laz_map_year=='ALL' else (year,density)
+            return (covered,*order,tiles[0].height_crs==service.EVRF)
+        chosen,missing = [],set(samples)
+        for tile in sorted(max(surveys.values(),key=rank,default=[]),key=lambda t:(t.density,t.date),reverse=True):
+            covered = {p for p in missing if tile.contains(p)}
+            # Skip a second scan of the same place, unless it fills a gap.
+            if covered or not any(tile.contains(old.center) or old.contains(tile.center) for old in chosen):
+                chosen.append(tile)
+                missing -= covered
+        self.clip_partial = bool(missing)
+        # Tiles already in the scene count as coverage but are not imported again.
+        self.selected.update((t.id,t) for t in chosen if t.path_name not in self.installed_names)
+        if not self.catalogue_failed:
+            self.status = self.select_hint() if self.selected else ('Brak nowych skanów w wycinku','No new scans in this area')
+
+    def has_crop(self,tile):
+        return any(name.startswith(Path(tile.path_name).stem+'_clip_') for name in self.installed_names)
 
     def quality_tiles(self,wm):
         density = float(getattr(wm,'laz_map_density','0') or '0')
@@ -672,13 +866,17 @@ class LAZ_OT_geoportal(bpy.types.Operator):
                 self.status = ('Brak połączenia WFS','WFS unavailable')
             self.layer_future = None
         filters = (wm.laz_map_year, wm.laz_map_density, wm.laz_map_start, wm.laz_map_end, wm.laz_map_highest, wm.laz_map_height)
-        if filters != self.filters:
-            if self.filters is not None and self.tiles and not _download_job:
+        # Keep the old filters during a download, so the selection updates afterwards.
+        if filters != self.filters and not _download_job:
+            if self.clip:
+                self.selected.clear()
+                self.clip_pending = True
+            elif self.filters is not None and self.tiles:
                 old = list(self.selected.values())
                 self.selected.clear()
                 available = self.filtered(wm)
                 for tile in old:
-                    matches = [t for t in available if t.contains(tile.center)]
+                    matches = [t for t in available if t.contains(tile.center) and t.path_name not in self.installed_names]
                     if matches:
                         t = matches[-1]
                         self.selected[t.id] = t
@@ -740,11 +938,17 @@ class LAZ_OT_geoportal(bpy.types.Operator):
             self.tile_futures.clear()
             self.tiles_bounds = self.pending_bounds
             self.years = {t.year for t in self.tiles}
+            self.catalogue_failed = bool(failed or self.layer_errors)
             if not self.map_failed:
-                self.status = (('Część roczników niedostępna — odśwież','Some years unavailable — refresh') if failed or self.layer_errors else
-                               ('Zaznacz arkusze na mapie','Select tiles on the map') if self.tiles else
+                self.status = (('Część roczników niedostępna — odśwież','Some years unavailable — refresh') if self.catalogue_failed else
+                               self.select_hint() if self.tiles else
                                ('Brak danych w tym widoku','No data in this view'))
         self.visible = self.filtered(wm)
+        if self.clip_pending and self.tiles and self.tiles_bounds and not _download_job:
+            e,n,E,N = self.tiles_bounds
+            if e<=self.clip[0] and n<=self.clip[1] and self.clip[2]<=E and self.clip[3]<=N:
+                self.clip_pending = False
+                self.select_area(wm)
         if not _download_job:
             for key, future in list(self.size_futures.items()):
                 if future.done():
@@ -758,7 +962,7 @@ class LAZ_OT_geoportal(bpy.types.Operator):
             if not self.tile_futures and not self.map_future:
                 for key,tile in self.selected.items():
                     if key not in self.sizes and key not in self.size_futures and len(self.size_futures)<3:
-                        self.size_futures[key]=service.POOL.submit(service.remote_size,tile,_cache/'clouds')
+                        self.size_futures[key]=service.POOL.submit(service.remote_size,tile,cloud_folder())
         if self.search_future and self.search_future.done():
             try:
                 self.results = self.search_future.result()
@@ -812,13 +1016,24 @@ class LAZ_OT_geoportal(bpy.types.Operator):
             if event.type=='MOUSEMOVE':
                 self.hover=None
             return {'PASS_THROUGH'}
-        if _download_job and event.type not in {'MOUSEMOVE','MIDDLEMOUSE','WHEELUPMOUSE','WHEELDOWNMOUSE'}:
+        if _download_job and event.type not in {'MOUSEMOVE','MIDDLEMOUSE','WHEELUPMOUSE','WHEELDOWNMOUSE','TRACKPADPAN','TRACKPADZOOM'}:
             return {'RUNNING_MODAL'} if inside else {'PASS_THROUGH'}
-        if event.type in {'WHEELUPMOUSE','WHEELDOWNMOUSE'}:
+        area_mode = context.window_manager.laz_map_mode=='AREA'
+        if event.type in {'WHEELUPMOUSE','WHEELDOWNMOUSE','TRACKPADZOOM'}:
             before = self.world(x,y)
-            self.scale = min(1800,max(.35,self.scale*(.75 if event.type=='WHEELUPMOUSE' else 1/.75)))
+            if event.type=='TRACKPADZOOM':
+                delta = event.mouse_prev_x-event.mouse_x+event.mouse_prev_y-event.mouse_y
+                factor = min(2,max(.5,1-delta/300))
+            else:
+                factor = .75 if event.type=='WHEELUPMOUSE' else 1/.75
+            self.scale = min(1800,max(.35,self.scale*factor))
             after = self.world(x,y)
             self.center = tuple(a+b-c for a,b,c in zip(self.center,before,after))
+            self.schedule()
+        elif event.type=='TRACKPADPAN':
+            # Laptops, notably Macs, often have no middle mouse button.
+            self.center = (self.center[0]-(event.mouse_x-event.mouse_prev_x)*self.scale,
+                           self.center[1]-(event.mouse_y-event.mouse_prev_y)*self.scale)
             self.schedule()
         elif event.type=='MIDDLEMOUSE':
             self.pan = (x,y) if event.value=='PRESS' else None
@@ -839,9 +1054,18 @@ class LAZ_OT_geoportal(bpy.types.Operator):
             elif self.drag:
                 a,b=self.drag
                 self.drag=None
-                if math.hypot(x-a,y-b)<5:
+                if area_mode:
+                    if abs(x-a)>=5 and abs(y-b)>=5:
+                        (e,n),(E,N) = self.world(min(a,x),min(b,y)),self.world(max(a,x),max(b,y))
+                        view = self.bounds()
+                        self.clip = (max(e,view[0]),max(n,view[1]),min(E,view[2]),min(N,view[3]))
+                        self.selected.clear()
+                        self.clip_pending = True
+                        if not self.tiles and not self.loading():
+                            self.status = ('Brak skanów — przybliż lub przesuń mapę','No scans — zoom in or move the map')
+                elif math.hypot(x-a,y-b)<5:
                     t=next((t for t in reversed(self.visible) if t.contains(self.world(x,y))),None)
-                    if t and str(_cache/'clouds'/t.path_name) not in self.installed_paths:
+                    if t and t.path_name not in self.installed_names:
                         if t.id in self.selected:
                             del self.selected[t.id]
                         else:
@@ -853,23 +1077,28 @@ class LAZ_OT_geoportal(bpy.types.Operator):
                     candidates = [t for t in self.visible if not any(other.contains(t.center) for other in self.visible[self.visible.index(t)+1:])]
                     for t in candidates:
                         px,py=self.pixel(t.center)
-                        if min(a,x)<=px<=max(a,x) and min(b,y)<=py<=max(b,y) and str(_cache/'clouds'/t.path_name) not in self.installed_paths:
+                        if min(a,x)<=px<=max(a,x) and min(b,y)<=py<=max(b,y) and t.path_name not in self.installed_names:
                             self.selected[t.id]=t
         elif event.type=='A' and event.value=='PRESS':
             if event.alt:
-                self.selected.clear()
-            else:
+                self.clear_selection()
+            elif not area_mode:
                 for t in reversed(self.visible):
-                    if not any(other.contains(t.center) for other in self.selected.values()):
+                    if t.path_name not in self.installed_names and not any(other.contains(t.center) for other in self.selected.values()):
                         self.selected[t.id]=t
         self.area.tag_redraw()
         return {'RUNNING_MODAL'}
 
     def finish(self, context):
-        global _active,_previous_view
+        global _active
         if _active is not self:
             return
-        _previous_view=(self.center,self.scale)
+        if (self.center,self.scale)!=DEFAULT_VIEW:
+            scene = next((s for s in bpy.data.scenes if s.as_pointer()==self.scene_id),None)
+            if scene and scene.is_editable:
+                scene['laz_map_center'] = list(self.center)
+                scene['laz_map_scale'] = self.scale
+            save_settings(view=[*self.center,self.scale])
         self.close_requested = True
         for f in [self.map_future,self.search_future,self.layer_future,*self.tile_futures,*self.size_futures.values()]:
             if f:
@@ -967,11 +1196,11 @@ class LAZ_OT_geoportal(bpy.types.Operator):
                 if max(p[0] for p in poly)<0 or min(p[0] for p in poly)>w or max(p[1] for p in poly)<0 or min(p[1] for p in poly)>h:
                     continue
                 chosen = tile.id in self.selected
-                installed = str(_cache/'clouds'/tile.path_name) in self.installed_paths
+                installed = tile.path_name in self.installed_names
                 cached = tile.path_name in self.cached_names
                 color = (.24,.65,1,1) if chosen else (.22,.8,.42,1) if installed or cached else (.87,.89,.92,1)
                 if chosen or installed:
-                    fill = (*color[:3],.38)
+                    fill = (*color[:3],.12 if chosen and self.clip else .38)
                     vectors = [Vector((x,y,0)) for x,y in open_ring(poly)]
                     if len(vectors)>=3:
                         triangles = tessellate_polygon([vectors])
@@ -1038,13 +1267,18 @@ class LAZ_OT_geoportal(bpy.types.Operator):
                 pending = self.loading()
                 if not pending and not self.map_failed and self.image_bounds==self.tiles_bounds and self.image_bounds:
                     draw_tiles()
+                if self.clip:
+                    (x,y),(X,Y) = pixel(self.clip[:2]),pixel(self.clip[2:])
+                    rect(x,y,X,Y,(.25,.60,1,.30))
+                    shape(stroke_triangles([(x,y),(X,y),(X,Y),(x,Y)],2.4,closed=True),(1,.72,.2,1))
                 if self.drag:
                     x,y=self.drag
                     X,Y=self.cursor
                     rect(min(x,X),min(y,Y),max(x,X),max(y,Y),(.25,.60,1,.18))
                     shape(stroke_triangles([(x,y),(X,y),(X,Y),(x,Y)],1.5,closed=True),(.3,.7,1,1))
                 rect(0,0,w,31,(.09,.10,.11,.95))
-                text(10,10,tr('LPM / przeciągnij: zaznacz  •  MMB: przesuń  •  Kółko: zoom  •  Esc: wróć',
+                text(10,10,tr('Przeciągnij: narysuj wycinek  •  MMB: przesuń  •  Kółko: zoom  •  Esc: wróć',
+                              'Drag: draw area  •  MMB: pan  •  Wheel: zoom  •  Esc: back') if self.wm.laz_map_mode=='AREA' else tr('LPM / przeciągnij: zaznacz  •  MMB: przesuń  •  Kółko: zoom  •  Esc: wróć',
                               'Click / drag: select  •  MMB: pan  •  Wheel: zoom  •  Esc: back'),12)
                 rect(0,h-30,w,h,(.09,.10,.11,.95))
                 text(190,h-20,'Geoportal  /  LIDAR · '+status_text(self.status),13)
@@ -1080,9 +1314,19 @@ class LAZ_OT_geoportal(bpy.types.Operator):
 CLASSES=(LAZ_OT_open_cloud_folder,LAZ_OT_map_action,LAZ_OT_geoportal)
 
 def register(folder):
-    global _cache
+    global _cache, _settings
     _cache=Path(folder)/'geoportal'
+    _settings=read_preferences(_cache/'settings.json')
     wm=bpy.types.WindowManager
+    wm.laz_map_folder=StringProperty(name='Download folder',subtype='DIR_PATH',get=get_folder,set=set_folder,
+        description='Folder for LAZ files downloaded from Geoportal. Leave empty to use the default folder')
+    wm.laz_map_mode=EnumProperty(name='Selection mode',items=[
+        ('TILES','Whole tiles','Click or drag to select whole map tiles'),
+        ('AREA','Area','Draw a rectangle, also across several tiles, and keep only the points inside it')],
+        default='TILES',update=mode_changed)
+    wm.laz_map_keep_full=BoolProperty(name='Keep whole tiles',
+        description='Keep the complete tiles on disk, so that another area can be cropped without downloading them again',
+        get=lambda _wm:bool(_settings.get('keep_full')),set=lambda _wm,value:save_settings(keep_full=bool(value)))
     wm.laz_map_address=StringProperty(name='Address',default='',update=address_changed)
     wm.laz_map_requested_year=StringProperty(default='AUTO',options={'HIDDEN','SKIP_SAVE'})
     wm.laz_map_year=EnumProperty(name='Year',items=year_items,update=year_changed)
@@ -1107,7 +1351,8 @@ def unregister():
         bpy.app.handlers.load_pre.remove(cancel_for_file_load)
     for cls in reversed(CLASSES):
         bpy.utils.unregister_class(cls)
-    for name in ('address','year','requested_year','density','height','start','end','highest','mix','help','ortho'):
+    for name in ('address','year','requested_year','density','height','start','end','highest','mix','help','ortho',
+                 'folder','mode','keep_full'):
         delattr(bpy.types.WindowManager,'laz_map_'+name)
 
 

@@ -1,5 +1,5 @@
 {
-  "version": "1.1.0-beta.2.1",
-  "en": "Browse Geoportal LiDAR scans on a map inside Blender and download selected tiles directly into the scene without opening Geoportal in a browser.",
-  "pl": "Przeglądaj skany LiDAR na mapie wewnątrz Blendera i pobieraj wybrane arkusze bezpośrednio do sceny, bez otwierania Geoportalu w przeglądarce."
+  "version": "1.1.0-beta.3",
+  "en": "Faster adaptive LOD with an on/off switch that adjusts to your computer. Download just a selected map area, choose the save folder and return to your last place. Supports Linux (x64 and ARM64) and macOS (Apple Silicon).",
+  "pl": "Szybszy, adaptacyjny LOD z włącznikiem i dopasowaniem do komputera. Pobieranie zaznaczonego wycinka mapy, wybór folderu zapisu i powrót do ostatniego miejsca. Obsługa Linuxa (x64 i ARM64) oraz macOS (Apple Silicon)."
 }
